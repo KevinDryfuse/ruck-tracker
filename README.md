@@ -44,6 +44,35 @@ docker compose -f docker-compose.demo.yml up -d --build
 
 Open http://localhost:8210. Stop it with `docker compose -f docker-compose.demo.yml down`.
 
+## Put it on the internet
+
+A Cloudflare Tunnel carries a public address to this PC. The tunnel dials out to Cloudflare, so the router needs no open port. Cloudflare Access guards `/admin`.
+
+You need a domain on Cloudflare. These steps use `ruck.example.com`.
+
+1. Create the tunnel. In the Cloudflare dashboard, go to **Networking** > **Tunnels** and create a tunnel. Cloudflare shows a command with a long token. Put the token in `secrets/tunnel-token.txt`. The file holds the token and nothing else. The `secrets` folder is not in git.
+2. Start the tunnel:
+
+   ```
+   docker compose --profile tunnel up -d --build
+   ```
+
+   Set `COMPOSE_PROFILES=tunnel` in `.env` to start the tunnel with each `docker compose up`.
+3. Create the Access application. Go to **Zero Trust** > **Access controls** > **Applications**. Add a self-hosted application for `ruck.example.com` with the path `admin`. Add one Allow policy that includes only your email.
+4. Copy the AUD tag of the application. Put it in `.env` with the team domain and your email:
+
+   ```
+   EDIT_AUTH=access
+   ACCESS_TEAM_DOMAIN=myteam.cloudflareaccess.com
+   ACCESS_AUD=the AUD tag
+   ACCESS_EMAILS=you@example.com
+   ```
+
+5. Start the app again: `docker compose up -d`.
+6. Add the route. On the **Routes** tab of the tunnel, add a published application for `ruck.example.com`. The service URL is `http://web:8200`.
+
+The Access application comes before the route. The desk is then never on the internet without its guard.
+
 ## Work on it
 
 You need [uv](https://docs.astral.sh/uv/) and Python 3.13.
@@ -129,6 +158,7 @@ app/
   static/        The stylesheet and images.
 migrations/      Database changes, in order.
 tools/           Scripts that make the drawings.
+secrets/         The tunnel token. Not in git.
 tests/           The tests.
 ```
 

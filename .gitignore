@@ -15,6 +15,10 @@ __pycache__/
 data/*
 !data/.gitkeep
 
+# Secrets stay on the host. Do not commit them.
+secrets/*
+!secrets/.gitkeep
+
 # OS
 .DS_Store
 Thumbs.db

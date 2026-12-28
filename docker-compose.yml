@@ -18,3 +18,22 @@ services:
       timeout: 5s
       retries: 3
     restart: unless-stopped
+
+  # The tunnel is the way in from the internet. It dials out to Cloudflare, so
+  # the router needs no open port. It starts only with the "tunnel" profile.
+  tunnel:
+    image: cloudflare/cloudflared:2026.12.2
+    container_name: ruck-tracker-tunnel
+    profiles: ["tunnel"]
+    # The token says which tunnel this is. It comes from a file, not from this file.
+    command: tunnel --no-autoupdate run --token-file /run/secrets/tunnel_token
+    secrets:
+      - tunnel_token
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped
+
+secrets:
+  tunnel_token:
+    file: ./secrets/tunnel-token.txt
