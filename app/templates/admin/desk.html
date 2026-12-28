@@ -15,12 +15,36 @@
             <span class="desk-date">{{ ruck.local_date|short_date }}, {{ ruck.local_date.year }}</span>
             <span class="desk-title">{{ ruck.heading }}</span>
             <span class="desk-miles">{{ ruck.miles|miles(2) }} mi</span>
-            <a href="/admin/rucks/{{ ruck.id }}/edit">Edit</a>
+            <a href="/admin/rucks/{{ ruck.id }}/edit">{% if ruck.needs_notes %}Add notes{% else %}Edit{% endif %}</a>
         </li>
         {% endfor %}
     </ol>
     {% else %}
     <p class="desk-empty">No rucks yet.</p>
+    {% endif %}
+
+    <h2 class="desk-part">From Apple Health</h2>
+    {% if not import_ready %}
+    <p class="desk-empty">The import is off. It needs INGEST_TOKEN in .env.</p>
+    {% elif from_health %}
+    <ol class="desk-list">
+        {% for workout, ruck_id in from_health %}
+        <li>
+            <span class="desk-date">{{ workout.local_date|short_date }}, {{ workout.local_date.year }}</span>
+            <span class="desk-title">{{ workout.name or "Workout" }}</span>
+            <span class="desk-miles">{% if workout.miles is not none %}{{ workout.miles|miles(2) }} mi{% endif %}</span>
+            {% if workout.outcome == "ruck" and ruck_id %}
+            <a href="/admin/rucks/{{ ruck_id }}/edit">Ruck</a>
+            {% elif workout.outcome == "ruck" %}
+            <span class="desk-note">Deleted</span>
+            {% else %}
+            <span class="desk-note">{{ workout.note }}</span>
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ol>
+    {% else %}
+    <p class="desk-empty">The import is on. No workout has come in yet.</p>
     {% endif %}
 </section>
 {% endblock %}

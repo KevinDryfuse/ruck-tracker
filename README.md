@@ -13,12 +13,15 @@ It is live at https://ruck.americanbuttcouncil.org.
 - The log: each ruck of a year, by month, with the miles for each month.
 - A page for each ruck: miles, pack weight, time, pace, climb and the log entry.
 - The desk at `/admin`: add a ruck by hand, change it, delete it.
+- The import: the phone posts workouts from Apple Health, and each hike becomes a ruck.
 
 See [the plan](#the-plan) for what comes next.
 
 ## Where the miles come from
 
-An Apple Watch records each ruck. The watch saves the workout to Apple Health on the phone. An app on the phone sends each workout to this app.
+An Apple Watch records each ruck. The watch saves the workout to Apple Health on the phone. The Health Auto Export app on the phone sends each workout to this app. See [Take workouts from Apple Health](#take-workouts-from-apple-health).
+
+The watch gives the date, miles, time and climb. Add the pack weight and the log entry at the desk.
 
 The first version of this project was a script that pulled hikes from the Strava API. The Strava API rules from June 2026 let an app show that data to the athlete only. A public page needs a different source, so this app reads Apple Health and does not read Strava.
 
@@ -76,6 +79,35 @@ You need a domain on Cloudflare. These steps use `ruck.example.com`.
 
 The Access application comes before the route. The desk is then never on the internet without its guard. Until step 6, the app also refuses each `/admin` request that comes through Cloudflare.
 
+## Take workouts from Apple Health
+
+The import is at `/ingest/apple-health`. It is off until `INGEST_TOKEN` has a value.
+
+1. Make a token of 24 characters or more. This PowerShell line makes one and puts it on the clipboard:
+
+   ```
+   $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b) -replace '[+/=]', '' | Set-Clipboard
+   ```
+
+2. Put the token in `.env` as `INGEST_TOKEN`. Start the app again: `docker compose up -d`.
+3. On the phone, install Health Auto Export. Make an automation:
+   - Destination: REST API. Format: JSON.
+   - URL: `https://ruck.example.com/ingest/apple-health`.
+   - HTTP header: the key is `Authorization`. The value is `Bearer`, a space, then the token.
+   - Data type: Workouts. Turn on Include Route Data. Turn off Include Workout Metrics.
+   - Export version: Version 2.
+4. Tap Run Now. The desk lists each workout that came in, under "From Apple Health".
+
+What the import does with a workout:
+
+- A workout is a ruck when its name has a word from `RUCK_WORKOUT_TYPES`. The default is `hiking`.
+- The import skips other workouts. The desk lists them with the reason.
+- The same workout twice makes one ruck. The phone sends the last two days on each run.
+- The import does not change a ruck after it makes it. An edit at the desk stays.
+- A deleted ruck does not come back.
+
+The answer to each import is JSON: how many workouts came in, and how many are new rucks.
+
 ## Work on it
 
 You need [uv](https://docs.astral.sh/uv/) and Python 3.13.
@@ -115,9 +147,15 @@ The Access policy also decides who can sign in. The email check in the app is a 
 
 The desk also refuses a form that a different website sends.
 
+The import has no sign-in page, because a program calls it. It checks the token in the `Authorization` header instead. It checks the token before it reads the body.
+
 ## What stays private
 
-The pages show the date of a ruck and not its start time. The app does not store heart rate.
+The pages show the date of a ruck and not its start time.
+
+The import keeps the GPS route of a ruck in the database. No page shows a route. Deleting a ruck deletes its route.
+
+The app does not store heart rate. The import ignores each value it does not need.
 
 ## Settings
 
@@ -135,6 +173,8 @@ Each setting is an environment variable. Copy `.env.example` to `.env` to change
 | `ACCESS_TEAM_DOMAIN` | empty | The Cloudflare Access team, like `myteam.cloudflareaccess.com`. |
 | `ACCESS_AUD` | empty | The AUD tag of the Access application that guards `/admin`. |
 | `ACCESS_EMAILS` | empty | The emails that may edit, with a comma between them. |
+| `INGEST_TOKEN` | empty | The token the phone sends with each import. At least 24 characters. |
+| `RUCK_WORKOUT_TYPES` | `hiking` | A workout is a ruck when its name has one of these words. Put a comma between them. |
 | `RUCK_TODAY` | empty | Pretend today is this date, as `2027-06-15`. For the demo. |
 | `RUCK_DEMO` | empty | Set it to `1` to show a "demo data" label on each page. |
 
@@ -148,6 +188,8 @@ app/
   auth.py        Who may use the desk.
   access.py      Checks the sign-in token from Cloudflare Access.
   forms.py       Reads and checks the add-a-ruck form.
+  ingest.py      The import: takes workouts from the phone and saves the rucks.
+  health.py      Reads the JSON that the Health Auto Export app sends.
   config.py      Settings from the environment.
   goal.py        The maths for the yearly goal. No database, no clock.
   trail.py       Positions for the trail drawing on the Trailhead page.

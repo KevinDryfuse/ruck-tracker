@@ -1,6 +1,6 @@
 import pytest
 
-from app.config import EDIT_AUTH_ACCESS, Settings, load_settings, read_emails, read_team_domain
+from app.config import EDIT_AUTH_ACCESS, MIN_INGEST_TOKEN, Settings, load_settings, read_emails, read_team_domain
 
 
 @pytest.mark.parametrize(
@@ -68,3 +68,32 @@ def test_bad_edit_auth_stops_the_app(monkeypatch):
 
     with pytest.raises(ValueError, match="EDIT_AUTH"):
         load_settings()
+
+
+def test_new_settings_keep_the_import_off():
+    assert not Settings().ingest_ready
+
+
+def test_the_import_needs_a_long_token():
+    assert not Settings(ingest_token="x" * (MIN_INGEST_TOKEN - 1)).ingest_ready
+    assert Settings(ingest_token="x" * MIN_INGEST_TOKEN).ingest_ready
+
+
+def test_the_token_stays_out_of_the_text_form_of_the_settings():
+    assert "hide-me" not in repr(Settings(ingest_token="hide-me"))
+
+
+def test_import_settings_come_from_the_environment(monkeypatch):
+    monkeypatch.setenv("INGEST_TOKEN", "  " + "x" * 40 + "  ")
+    monkeypatch.setenv("RUCK_WORKOUT_TYPES", "Hiking, Walk")
+
+    settings = load_settings()
+
+    assert settings.ingest_token == "x" * 40
+    assert settings.ruck_workout_types == frozenset({"hiking", "walk"})
+
+
+def test_hiking_is_the_ruck_type_when_none_is_set(monkeypatch):
+    monkeypatch.setenv("RUCK_WORKOUT_TYPES", " ")
+
+    assert load_settings().ruck_workout_types == frozenset({"hiking"})

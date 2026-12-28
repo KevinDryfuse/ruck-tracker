@@ -14,7 +14,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import sessionmaker
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app import admin, pages
+from app import admin, ingest, pages
 from app.access import AccessCheck, build_access_check
 from app.config import EDIT_AUTH_ACCESS, Settings, load_settings
 from app.db import make_engine
@@ -88,6 +88,7 @@ def create_app(
     app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
     app.include_router(pages.router)
     app.include_router(admin.router)
+    app.include_router(ingest.router)
 
     @app.middleware("http")
     async def add_security_headers(request: Request, call_next):
@@ -95,8 +96,8 @@ def create_app(
         response.headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-        if request.url.path.startswith("/admin"):
-            # Keep the edit pages out of shared caches and search results.
+        if request.url.path.startswith(("/admin", "/ingest")):
+            # Keep the edit pages and the import out of shared caches and search results.
             response.headers.setdefault("Cache-Control", "no-store")
             response.headers.setdefault("X-Robots-Tag", "noindex")
         return response

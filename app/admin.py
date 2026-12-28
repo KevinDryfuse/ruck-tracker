@@ -37,9 +37,20 @@ async def read_form(request: Request) -> RuckForm:
 
 @router.get("", response_class=HTMLResponse)
 def desk(request: Request) -> HTMLResponse:
-    with request.app.state.open_session() as session:
+    state = request.app.state
+    with state.open_session() as session:
         recent = rucks.recent_rucks(session, limit=50)
-    return render(request, "admin/desk.html", {"here": "admin", "recent": recent})
+        from_health = rucks.recent_health_workouts(session, limit=10)
+    return render(
+        request,
+        "admin/desk.html",
+        {
+            "here": "admin",
+            "recent": recent,
+            "from_health": from_health,
+            "import_ready": state.settings.ingest_ready,
+        },
+    )
 
 
 @router.get("/rucks/new", response_class=HTMLResponse)

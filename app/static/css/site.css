@@ -774,6 +774,21 @@ h1 {
     font-style: italic;
 }
 
+.desk-part {
+    margin: 2.75rem 0 0;
+    color: var(--bark);
+    font-family: var(--font-sign);
+    font-size: 1.25rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.desk-note {
+    color: var(--ink-soft);
+    font-size: 0.9rem;
+}
+
 .form {
     margin-top: 1.5rem;
 }

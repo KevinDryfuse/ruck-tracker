@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, Float, Integer, String, Text, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import Date, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
 from app.formatting import fmt_duration, fmt_pace, fmt_weight
@@ -13,6 +13,10 @@ from app.units import meters_to_feet, meters_to_miles
 
 SOURCE_MANUAL = "manual"
 SOURCE_APPLE_HEALTH = "apple-health"
+
+# What the import did with a workout.
+OUTCOME_RUCK = "ruck"
+OUTCOME_SKIPPED = "skipped"
 
 
 class Ruck(Base):
@@ -43,11 +47,21 @@ class Ruck(Base):
         DateTime, nullable=False, server_default=func.now(), onupdate=func.now()
     )
 
+    # The GPS track. A page that does not ask for it does not load it.
+    route: Mapped[Route | None] = relationship(
+        back_populates="ruck", uselist=False, cascade="all, delete-orphan", passive_deletes=True
+    )
+
     # The pages use these. They are not columns.
 
     @property
     def miles(self) -> float:
         return meters_to_miles(self.distance_m)
+
+    @property
+    def needs_notes(self) -> bool:
+        """True for a ruck from Apple Health with no pack weight and no log entry."""
+        return self.source == SOURCE_APPLE_HEALTH and self.pack_weight_lb is None and not self.log_entry
 
     @property
     def climb_ft(self) -> float | None:
@@ -74,3 +88,49 @@ class Ruck(Base):
         if self.duration_s is not None:
             bits.append(fmt_duration(self.duration_s))
         return " · ".join(bits)
+
+
+class Route(Base):
+    """The GPS track of one ruck. It is private. No page shows it."""
+
+    __tablename__ = "routes"
+
+    ruck_id: Mapped[int] = mapped_column(ForeignKey("rucks.id", ondelete="CASCADE"), primary_key=True)
+    # The points, packed by app.health.pack_route.
+    points: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    point_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
+
+    ruck: Mapped[Ruck] = relationship(back_populates="route")
+
+
+class HealthWorkout(Base):
+    """One workout that Apple Health sent. The row stays when its ruck is deleted.
+
+    The import reads this table first. A deleted ruck then does not come back
+    when the phone sends the same workout again.
+    """
+
+    __tablename__ = "health_workouts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # The id that Apple Health gives the workout.
+    source_id: Mapped[str] = mapped_column(String(128), nullable=False, unique=True)
+    # The workout type as sent, like "Hiking".
+    name: Mapped[str | None] = mapped_column(String(100))
+    # The start time in UTC, with no timezone attached.
+    started_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    local_date: Mapped[date] = mapped_column(Date, nullable=False)
+    distance_m: Mapped[float | None] = mapped_column(Float)
+    # OUTCOME_RUCK or OUTCOME_SKIPPED.
+    outcome: Mapped[str] = mapped_column(String(16), nullable=False)
+    # Why the import skipped the workout.
+    note: Mapped[str | None] = mapped_column(String(200))
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
+
+    @property
+    def miles(self) -> float | None:
+        if self.distance_m is None:
+            return None
+        return meters_to_miles(self.distance_m)

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from zoneinfo import ZoneInfo
 
@@ -15,6 +15,9 @@ EDIT_AUTH_LOCAL = "local"
 
 # Each Cloudflare Access team has an address that ends like this.
 ACCESS_DOMAIN_END = ".cloudflareaccess.com"
+
+# The import refuses a token shorter than this. A short token is easy to guess.
+MIN_INGEST_TOKEN = 24
 
 
 @dataclass(frozen=True)
@@ -32,6 +35,10 @@ class Settings:
     access_aud: str = ""
     # The emails that may edit, in small letters.
     access_emails: frozenset[str] = frozenset()
+    # The token the phone sends with each import. Keep it out of logs and error text.
+    ingest_token: str = field(default="", repr=False)
+    # A workout is a ruck when its name has one of these words, in small letters.
+    ruck_workout_types: frozenset[str] = frozenset({"hiking"})
     # Pretend today is this date. For the demo and for screenshots.
     today_override: date | None = None
     # Show a "demo data" label on each page.
@@ -61,6 +68,11 @@ class Settings:
         }
         return [name for name, value in values.items() if not value]
 
+    @property
+    def ingest_ready(self) -> bool:
+        """True when the import has a token that is long enough."""
+        return len(self.ingest_token) >= MIN_INGEST_TOKEN
+
 
 def read_team_domain(text: str) -> str:
     """Tidy the team domain. Accept "myteam", "myteam.cloudflareaccess.com" or the full address."""
@@ -81,7 +93,12 @@ def read_team_domain(text: str) -> str:
 
 def read_emails(text: str) -> frozenset[str]:
     """Read a list of emails with a comma between them."""
-    return frozenset(email.strip().lower() for email in text.split(",") if email.strip())
+    return read_words(text)
+
+
+def read_words(text: str) -> frozenset[str]:
+    """Read a list with a comma between the items. Return the items in small letters."""
+    return frozenset(word.strip().lower() for word in text.split(",") if word.strip())
 
 
 def load_settings() -> Settings:
@@ -94,6 +111,7 @@ def load_settings() -> Settings:
         raise ValueError(f'EDIT_AUTH must be "access" or "local", not "{edit_auth}"')
 
     today_text = env.get("RUCK_TODAY", "").strip()
+    workout_types = read_words(env.get("RUCK_WORKOUT_TYPES", ""))
 
     return Settings(
         database_url=env.get("DATABASE_URL", defaults.database_url),
@@ -106,6 +124,8 @@ def load_settings() -> Settings:
         access_team_domain=read_team_domain(env.get("ACCESS_TEAM_DOMAIN", "")),
         access_aud=env.get("ACCESS_AUD", "").strip(),
         access_emails=read_emails(env.get("ACCESS_EMAILS", "")),
+        ingest_token=env.get("INGEST_TOKEN", "").strip(),
+        ruck_workout_types=workout_types or defaults.ruck_workout_types,
         today_override=date.fromisoformat(today_text) if today_text else None,
         demo=env.get("RUCK_DEMO", "").strip() == "1",
     )

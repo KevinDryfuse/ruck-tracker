@@ -8,7 +8,7 @@ from datetime import date
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session
 
-from app.models import Ruck
+from app.models import HealthWorkout, Ruck
 from app.units import meters_to_miles
 
 # Newest first. The id settles two rucks that start at the same moment.
@@ -88,3 +88,14 @@ def last_pack_weight(session: Session) -> float | None:
     return session.scalar(
         select(Ruck.pack_weight_lb).where(Ruck.pack_weight_lb.is_not(None)).order_by(*NEWEST_FIRST).limit(1)
     )
+
+
+def recent_health_workouts(session: Session, limit: int = 10) -> list[tuple[HealthWorkout, int | None]]:
+    """Return the newest workouts from Apple Health. Each comes with the id of its ruck, or None."""
+    rows = session.execute(
+        select(HealthWorkout, Ruck.id)
+        .outerjoin(Ruck, Ruck.source_id == HealthWorkout.source_id)
+        .order_by(HealthWorkout.started_at.desc(), HealthWorkout.id.desc())
+        .limit(limit)
+    )
+    return [(workout, ruck_id) for workout, ruck_id in rows]
