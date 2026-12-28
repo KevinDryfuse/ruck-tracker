@@ -1,0 +1,20 @@
+services:
+  web:
+    build: .
+    container_name: ruck-tracker
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: sqlite:////app/data/ruck.db
+    # Only this PC can reach the port. The tunnel is the way in from outside.
+    ports:
+      - "127.0.0.1:8200:8200"
+    volumes:
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8200/healthz')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped

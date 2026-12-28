@@ -1,0 +1,27 @@
+[project]
+name = "ruck-tracker"
+version = "0.1.0"
+description = "A ruck journal with a 1,500 mile goal for 2027."
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn>=0.30.0",
+    "jinja2>=3.1.0",
+    "sqlalchemy>=2.0.0",
+    "alembic>=1.13.0",
+    "tzdata>=2024.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+    "httpx2>=1.0.0",
+]
+
+# This is an app, not a library. uv installs the dependencies and no package.
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

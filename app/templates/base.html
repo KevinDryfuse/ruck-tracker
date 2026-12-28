@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{{ site.title }}{% endblock %}</title>
+    <meta name="description" content="{% block description %}A ruck journal. One year, one pack, a lot of miles.{% endblock %}">
+    <meta name="theme-color" content="#f4ecd8">
+
+    <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Caveat:wght@500;700&family=JetBrains+Mono:wght@400;600&family=Lora:ital,wght@0,400;0,600;1,400&display=swap">
+    <link rel="stylesheet" href="/static/css/site.css?v={{ asset_version }}">
+</head>
+<body>
+    <header class="masthead">
+        <div class="wrap masthead-row">
+            <a class="sign" href="/">
+                <span class="sign-board">{{ site.title }}</span>
+                <span class="sign-hand">{{ site.tagline }}</span>
+            </a>
+        </div>
+    </header>
+
+    <main class="wrap">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="wrap footer">
+        <p>Miles on foot with a pack, out of Northern Kentucky.</p>
+    </footer>
+</body>
+</html>

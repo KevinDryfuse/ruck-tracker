@@ -1,0 +1,431 @@
+/* The look: a trail register on cream paper, with trail-sign lettering. */
+
+:root {
+    --paper: #f4ecd8;
+    --paper-card: #fbf6e6;
+    --ink: #2a251d;
+    --ink-soft: #5d5446;
+    --forest: #24402f;
+    --pine: #3d5f46;
+    --moss: #7f9a72;
+    --sage: #b9c4a4;
+    --bark: #5a3d2b;
+    --sign-letter: #f6e7c1;
+    --blaze: #d9622b;
+    --ember: #a8481c;
+    --sun: #e9b872;
+    --rule: rgba(90, 61, 43, 0.28);
+
+    --font-sign: "Barlow Condensed", "Arial Narrow", sans-serif;
+    --font-text: "Lora", Georgia, serif;
+    --font-num: "JetBrains Mono", Consolas, monospace;
+    --font-hand: "Caveat", "Segoe Script", cursive;
+
+    color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-text);
+    font-size: 1.0625rem;
+    line-height: 1.55;
+}
+
+/* Contour lines behind each page. They stay in place when the page scrolls. */
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: url("/static/img/contours.svg") center / cover no-repeat;
+    opacity: 0.16;
+    pointer-events: none;
+}
+
+a {
+    color: var(--forest);
+    text-underline-offset: 0.2em;
+}
+
+.wrap {
+    max-width: 60rem;
+    margin: 0 auto;
+    padding: 0 1.25rem;
+}
+
+/* ---------- Masthead: a trail sign ---------- */
+
+.masthead {
+    padding-top: 1.5rem;
+}
+
+.masthead-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.sign {
+    display: inline-flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.85rem;
+    text-decoration: none;
+}
+
+.sign-board {
+    padding: 0.4rem 1.9rem 0.32rem 0.95rem;
+    background: var(--bark);
+    color: var(--sign-letter);
+    font-family: var(--font-sign);
+    font-size: 1.45rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    line-height: 1.15;
+    text-transform: uppercase;
+    /* A pointed end, like a sign that shows the way. */
+    clip-path: polygon(0 0, calc(100% - 1rem) 0, 100% 50%, calc(100% - 1rem) 100%, 0 100%);
+}
+
+.sign-hand {
+    color: var(--pine);
+    font-family: var(--font-hand);
+    font-size: 1.5rem;
+    line-height: 1;
+}
+
+/* ---------- Shared pieces ---------- */
+
+.eyebrow {
+    margin: 0;
+    color: var(--pine);
+    font-family: var(--font-sign);
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+}
+
+.hand {
+    margin: 0;
+    color: var(--ember);
+    font-family: var(--font-hand);
+    font-size: 1.8rem;
+    line-height: 1.1;
+}
+
+/* ---------- Hero: the goal ---------- */
+
+.hero {
+    padding: 2.75rem 0 1rem;
+    text-align: center;
+}
+
+.hero-total {
+    margin: 0.5rem 0 0;
+    color: var(--forest);
+    font-weight: 400;
+    line-height: 1;
+}
+
+/* The big number uses the sign lettering, like the miles on a trail marker. */
+.hero-num {
+    display: block;
+    font-family: var(--font-sign);
+    font-size: clamp(4.4rem, 21vw, 9rem);
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    line-height: 0.95;
+}
+
+.hero-of {
+    display: block;
+    margin-top: 0.5rem;
+    color: var(--pine);
+    font-size: clamp(1.25rem, 4.6vw, 1.9rem);
+}
+
+.hero-hand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.8rem;
+    margin-top: 0.9rem;
+}
+
+/* A short pen stroke on each side of the handwritten line. */
+.hero-hand::before,
+.hero-hand::after {
+    content: "";
+    width: 2.2rem;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+    opacity: 0.55;
+}
+
+/* ---------- The trail drawing ---------- */
+
+.trail-figure {
+    margin: 1.75rem 0 0;
+}
+
+.trail {
+    display: block;
+    overflow: visible;
+}
+
+.sun {
+    fill: var(--sun);
+}
+
+.ridge-far {
+    fill: var(--sage);
+}
+
+.ridge-mid {
+    fill: var(--moss);
+}
+
+.ridge-near {
+    fill: var(--pine);
+}
+
+.trail-base {
+    stroke: var(--ink-soft);
+    stroke-dasharray: 1 7;
+    stroke-linecap: round;
+    stroke-width: 2.5;
+}
+
+.trail-done {
+    stroke: var(--blaze);
+    stroke-linecap: round;
+    stroke-width: 6;
+}
+
+.tick {
+    stroke: var(--bark);
+    stroke-width: 1.5;
+    opacity: 0.6;
+}
+
+.tick-major {
+    stroke-width: 2;
+    opacity: 1;
+}
+
+.tick-label {
+    fill: var(--ink-soft);
+    font-family: var(--font-num);
+    font-size: 12px;
+}
+
+.pace-dot {
+    fill: var(--paper-card);
+    stroke: var(--forest);
+    stroke-width: 2.5;
+}
+
+.flag-pole {
+    stroke: var(--ink);
+    stroke-linecap: round;
+    stroke-width: 2;
+}
+
+.flag-white {
+    fill: #fffaf0;
+    stroke: var(--ink);
+    stroke-width: 1;
+}
+
+.flag-orange {
+    fill: var(--blaze);
+}
+
+.legend {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.3rem 1.4rem;
+    margin-top: 0.5rem;
+    color: var(--ink-soft);
+    font-size: 0.9rem;
+    font-style: italic;
+}
+
+.legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.key {
+    display: inline-block;
+    flex: none;
+}
+
+.key-here {
+    width: 0.8rem;
+    height: 0.8rem;
+    border: 1px solid var(--ink);
+    background: linear-gradient(to bottom right, #fffaf0 50%, var(--blaze) 50%);
+}
+
+.key-pace {
+    width: 0.75rem;
+    height: 0.75rem;
+    border: 2.5px solid var(--forest);
+    border-radius: 50%;
+    background: var(--paper-card);
+}
+
+/* ---------- Number tiles ---------- */
+
+.tiles {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.9rem;
+    margin: 2rem 0 0;
+    text-align: left;
+}
+
+.tile {
+    padding: 0.85rem 1rem 0.8rem;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    background: var(--paper-card);
+    box-shadow: 0 1px 0 rgba(42, 37, 29, 0.05), 0 10px 18px -14px rgba(42, 37, 29, 0.45);
+}
+
+.tile dt {
+    color: var(--bark);
+    font-family: var(--font-sign);
+    font-size: 0.9rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.tile dd {
+    margin: 0.2rem 0 0;
+}
+
+.tile .value {
+    color: var(--forest);
+    font-family: var(--font-num);
+    font-size: 1.7rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+}
+
+.tile .value-word {
+    font-family: var(--font-text);
+    letter-spacing: 0;
+}
+
+.tile .unit {
+    color: var(--ink-soft);
+    font-size: 0.95rem;
+}
+
+.tile .note {
+    display: block;
+    color: var(--ink-soft);
+    font-size: 0.88rem;
+    font-style: italic;
+    line-height: 1.35;
+}
+
+/* ---------- The register: recent pages ---------- */
+
+.register {
+    padding: 3rem 0 1rem;
+    text-align: center;
+}
+
+.register h2 {
+    margin: 0 0 1.25rem;
+    color: var(--forest);
+    font-size: 1.9rem;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+/* A ruled sheet with a margin line, like a page in a logbook. */
+.sheet {
+    max-width: 38rem;
+    margin: 0 auto;
+    padding: 2rem 1.5rem 2rem 3.6rem;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    background:
+        linear-gradient(to right, transparent 2.6rem, rgba(168, 72, 28, 0.4) 2.6rem, rgba(168, 72, 28, 0.4) calc(2.6rem + 1px), transparent calc(2.6rem + 1px)),
+        repeating-linear-gradient(to bottom, transparent 0, transparent calc(2rem - 1px), var(--rule) calc(2rem - 1px), var(--rule) 2rem),
+        var(--paper-card);
+    box-shadow: 0 1px 0 rgba(42, 37, 29, 0.05), 0 14px 22px -18px rgba(42, 37, 29, 0.5);
+    line-height: 2rem;
+    text-align: left;
+}
+
+.sheet p {
+    margin: 0;
+    color: var(--ink-soft);
+}
+
+.sheet .sheet-hand {
+    color: var(--ink);
+    font-family: var(--font-hand);
+    font-size: 1.7rem;
+}
+
+/* ---------- Footer ---------- */
+
+.footer {
+    padding-top: 2.5rem;
+    padding-bottom: 2.5rem;
+    color: var(--ink-soft);
+    font-size: 0.9rem;
+    font-style: italic;
+    text-align: center;
+}
+
+.footer p {
+    margin: 0;
+}
+
+/* ---------- Phones ---------- */
+
+@media (max-width: 40rem) {
+    .hero {
+        padding-top: 2rem;
+    }
+
+    .tiles {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 0.7rem;
+    }
+
+    .tile .value {
+        font-size: 1.45rem;
+    }
+
+    .sign-board {
+        font-size: 1.25rem;
+    }
+}
