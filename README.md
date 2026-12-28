@@ -4,6 +4,8 @@ A ruck journal with one goal: 1,500 miles in 2027.
 
 The app shows the goal, the pace to hit it, and a page for each ruck. It runs at home in Docker. A Cloudflare Tunnel puts it on the internet.
 
+It is live at https://ruck.americanbuttcouncil.org.
+
 ## What works today
 
 - The Trailhead page: miles done, miles to go, days left, miles needed each day, and ahead or behind an even pace.
@@ -58,8 +60,9 @@ You need a domain on Cloudflare. These steps use `ruck.example.com`.
    ```
 
    Set `COMPOSE_PROFILES=tunnel` in `.env` to start the tunnel with each `docker compose up`.
-3. Create the Access application. Go to **Zero Trust** > **Access controls** > **Applications**. Add a self-hosted application for `ruck.example.com` with the path `admin`. Add one Allow policy that includes only your email.
-4. Copy the AUD tag of the application. Put it in `.env` with the team domain and your email:
+3. Create the Access application. Go to **Zero Trust** > **Access controls** > **Applications** and create a self-hosted application. Add the public hostname `ruck.example.com` with the path `admin`. Add one Allow policy that includes only your email.
+4. Add the route. Open the tunnel and select **Add route**. Add a published application with the subdomain `ruck` and the service URL `http://web:8200`.
+5. Open `https://ruck.example.com/admin`. Cloudflare sends you to a sign-in address. The host of that address is the team domain. The `kid` value in that address is the AUD tag. Put both in `.env` with your email:
 
    ```
    EDIT_AUTH=access
@@ -68,10 +71,10 @@ You need a domain on Cloudflare. These steps use `ruck.example.com`.
    ACCESS_EMAILS=you@example.com
    ```
 
-5. Start the app again: `docker compose up -d`.
-6. Add the route. On the **Routes** tab of the tunnel, add a published application for `ruck.example.com`. The service URL is `http://web:8200`.
+   `ACCESS_EMAILS` takes more than one address, with a comma between them.
+6. Start the app again: `docker compose up -d`. Then sign in at `/admin`.
 
-The Access application comes before the route. The desk is then never on the internet without its guard.
+The Access application comes before the route. The desk is then never on the internet without its guard. Until step 6, the app also refuses each `/admin` request that comes through Cloudflare.
 
 ## Work on it
 
@@ -189,4 +192,4 @@ The pace marker shows where an even pace stands when the day starts. A morning w
 - [ ] Gear: miles on each pair of shoes, pack weight
 - [ ] Charts
 - [x] Sign-in for the edit pages, with Cloudflare Access
-- [ ] The tunnel and the public address
+- [x] The tunnel and the public address
