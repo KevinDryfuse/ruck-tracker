@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass
 from datetime import date
 from zoneinfo import ZoneInfo
@@ -11,6 +12,9 @@ from zoneinfo import ZoneInfo
 EDIT_AUTH_ACCESS = "access"
 # The edit pages trust the PC. Use this only while the port is closed to the network.
 EDIT_AUTH_LOCAL = "local"
+
+# Each Cloudflare Access team has an address that ends like this.
+ACCESS_DOMAIN_END = ".cloudflareaccess.com"
 
 
 @dataclass(frozen=True)
@@ -22,6 +26,12 @@ class Settings:
     site_title: str = "Fifteen Hundred"
     site_tagline: str = "a ruck journal"
     edit_auth: str = EDIT_AUTH_ACCESS
+    # The Cloudflare Access team, like "myteam.cloudflareaccess.com".
+    access_team_domain: str = ""
+    # The AUD tag of the Access application that guards /admin.
+    access_aud: str = ""
+    # The emails that may edit, in small letters.
+    access_emails: frozenset[str] = frozenset()
     # Pretend today is this date. For the demo and for screenshots.
     today_override: date | None = None
     # Show a "demo data" label on each page.
@@ -30,6 +40,48 @@ class Settings:
     @property
     def tz(self) -> ZoneInfo:
         return ZoneInfo(self.timezone)
+
+    @property
+    def access_issuer(self) -> str:
+        """Who signs the tokens. A good token names this address as its issuer."""
+        return f"https://{self.access_team_domain}"
+
+    @property
+    def access_certs_url(self) -> str:
+        """Where Cloudflare publishes the keys that check a token."""
+        return f"{self.access_issuer}/cdn-cgi/access/certs"
+
+    @property
+    def access_missing(self) -> list[str]:
+        """Name each sign-in setting that has no value."""
+        values = {
+            "ACCESS_TEAM_DOMAIN": self.access_team_domain,
+            "ACCESS_AUD": self.access_aud,
+            "ACCESS_EMAILS": self.access_emails,
+        }
+        return [name for name, value in values.items() if not value]
+
+
+def read_team_domain(text: str) -> str:
+    """Tidy the team domain. Accept "myteam", "myteam.cloudflareaccess.com" or the full address."""
+    domain = text.strip().lower()
+    if not domain:
+        return ""
+
+    domain = domain.removeprefix("https://").removeprefix("http://").split("/")[0]
+    if "." not in domain:
+        domain += ACCESS_DOMAIN_END
+
+    # The app gets its keys from this address. Accept only a Cloudflare Access address.
+    team = domain.removesuffix(ACCESS_DOMAIN_END)
+    if not domain.endswith(ACCESS_DOMAIN_END) or not re.fullmatch(r"[a-z0-9-]+", team):
+        raise ValueError(f'ACCESS_TEAM_DOMAIN must look like "myteam{ACCESS_DOMAIN_END}", not "{text}"')
+    return domain
+
+
+def read_emails(text: str) -> frozenset[str]:
+    """Read a list of emails with a comma between them."""
+    return frozenset(email.strip().lower() for email in text.split(",") if email.strip())
 
 
 def load_settings() -> Settings:
@@ -51,6 +103,9 @@ def load_settings() -> Settings:
         site_title=env.get("SITE_TITLE", defaults.site_title),
         site_tagline=env.get("SITE_TAGLINE", defaults.site_tagline),
         edit_auth=edit_auth,
+        access_team_domain=read_team_domain(env.get("ACCESS_TEAM_DOMAIN", "")),
+        access_aud=env.get("ACCESS_AUD", "").strip(),
+        access_emails=read_emails(env.get("ACCESS_EMAILS", "")),
         today_override=date.fromisoformat(today_text) if today_text else None,
         demo=env.get("RUCK_DEMO", "").strip() == "1",
     )

@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 
 from fastapi import HTTPException, Request
 
+from app.access import TOKEN_HEADER, AccessDenied
 from app.config import EDIT_AUTH_LOCAL
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
@@ -29,8 +30,15 @@ def require_editor(request: Request) -> None:
             raise HTTPException(status_code=403, detail="The edit pages are closed from the internet.")
         return
 
-    # Sign-in with Cloudflare Access is not built yet. Refuse until it is.
-    raise HTTPException(status_code=403, detail="Sign-in is not set up yet.")
+    access = request.app.state.access
+    if access is None:
+        # A sign-in setting is missing. Refuse each visitor until all are there.
+        raise HTTPException(status_code=403, detail="Sign-in is not set up yet.")
+
+    try:
+        request.state.editor = access.editor_for(request.headers.get(TOKEN_HEADER))
+    except AccessDenied as denied:
+        raise HTTPException(status_code=403, detail=str(denied)) from None
 
 
 def refuse_cross_site_writes(request: Request) -> None:

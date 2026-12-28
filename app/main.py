@@ -15,7 +15,8 @@ from sqlalchemy.orm import sessionmaker
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import admin, pages
-from app.config import Settings, load_settings
+from app.access import AccessCheck, build_access_check
+from app.config import EDIT_AUTH_ACCESS, Settings, load_settings
 from app.db import make_engine
 from app.formatting import FILTERS
 
@@ -50,9 +51,12 @@ def create_app(
     settings: Settings | None = None,
     *,
     today: Callable[[], date] | None = None,
+    access: AccessCheck | None = None,
 ) -> FastAPI:
-    """Build the app. Tests give their own settings and their own date."""
+    """Build the app. Tests give their own settings, date and sign-in check."""
     settings = settings or load_settings()
+    if access is None and settings.edit_auth == EDIT_AUTH_ACCESS:
+        access = build_access_check(settings)
     engine = make_engine(settings.database_url)
 
     def local_today() -> date:
@@ -74,6 +78,8 @@ def create_app(
     # The API docs pages are off. This site has pages, not a public API.
     app = FastAPI(title=settings.site_title, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
+    # The sign-in check for the edit pages. None means the edit pages stay locked.
+    app.state.access = access
     app.state.engine = engine
     app.state.open_session = sessionmaker(engine, expire_on_commit=False)
     app.state.local_today = local_today

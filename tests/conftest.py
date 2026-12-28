@@ -27,8 +27,8 @@ def make_app(settings):
     """Return a function that builds the app with a fixed date for "today"."""
     apps = []
 
-    def build(today: date = date(2027, 3, 1), *, edit_auth: str = EDIT_AUTH_LOCAL):
-        app = create_app(replace(settings, edit_auth=edit_auth), today=lambda: today)
+    def build(today: date = date(2027, 3, 1), *, edit_auth: str = EDIT_AUTH_LOCAL, access=None, **changes):
+        app = create_app(replace(settings, edit_auth=edit_auth, **changes), today=lambda: today, access=access)
         Base.metadata.create_all(app.state.engine)
         apps.append(app)
         return app

@@ -1,0 +1,70 @@
+import pytest
+
+from app.config import EDIT_AUTH_ACCESS, Settings, load_settings, read_emails, read_team_domain
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "myteam",
+        "myteam.cloudflareaccess.com",
+        "https://myteam.cloudflareaccess.com",
+        "  HTTPS://MyTeam.cloudflareaccess.com/  ",
+    ],
+)
+def test_team_domain_is_tidied(text):
+    assert read_team_domain(text) == "myteam.cloudflareaccess.com"
+
+
+def test_empty_team_domain_stays_empty():
+    assert read_team_domain("  ") == ""
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "evil.example.com",
+        "myteam.cloudflareaccess.com.evil.example",
+        "evil.example/myteam.cloudflareaccess.com",
+        "evil.example#.cloudflareaccess.com",
+        "a.b.cloudflareaccess.com",
+        ".cloudflareaccess.com",
+    ],
+)
+def test_team_domain_must_be_a_cloudflare_access_address(text):
+    # The app gets its keys from this address. A different address could publish its own keys.
+    with pytest.raises(ValueError, match="ACCESS_TEAM_DOMAIN"):
+        read_team_domain(text)
+
+
+def test_emails_are_split_and_made_small():
+    assert read_emails(" Me@Example.com , you@example.com,, ") == frozenset({"me@example.com", "you@example.com"})
+    assert read_emails("") == frozenset()
+
+
+def test_new_settings_lock_the_desk_and_name_what_is_missing():
+    settings = Settings()
+
+    assert settings.edit_auth == EDIT_AUTH_ACCESS
+    assert settings.access_missing == ["ACCESS_TEAM_DOMAIN", "ACCESS_AUD", "ACCESS_EMAILS"]
+
+
+def test_sign_in_settings_come_from_the_environment(monkeypatch):
+    monkeypatch.setenv("ACCESS_TEAM_DOMAIN", "myteam")
+    monkeypatch.setenv("ACCESS_AUD", "  abc123  ")
+    monkeypatch.setenv("ACCESS_EMAILS", "Me@Example.com")
+
+    settings = load_settings()
+
+    assert settings.access_missing == []
+    assert settings.access_aud == "abc123"
+    assert settings.access_emails == frozenset({"me@example.com"})
+    assert settings.access_issuer == "https://myteam.cloudflareaccess.com"
+    assert settings.access_certs_url == "https://myteam.cloudflareaccess.com/cdn-cgi/access/certs"
+
+
+def test_bad_edit_auth_stops_the_app(monkeypatch):
+    monkeypatch.setenv("EDIT_AUTH", "open")
+
+    with pytest.raises(ValueError, match="EDIT_AUTH"):
+        load_settings()

@@ -66,8 +66,20 @@ Each visitor can read the pages. Only the owner can use the desk at `/admin`.
 
 `EDIT_AUTH` sets how the desk checks the visitor:
 
-- `access` is the default. The desk asks Cloudflare Access who the visitor is. That check is not built yet, so the desk refuses each visitor in this mode.
+- `access` is the default. Cloudflare Access asks the visitor to sign in. Access then adds a signed token to each request, and the desk checks that token.
 - `local` trusts the PC. Use it only while the port is closed to the network. In this mode the desk still refuses a request that arrives through Cloudflare.
+
+In `access` mode the desk opens only when all of these are true:
+
+- Cloudflare signed the token with its own key.
+- The token is for this Access application. `ACCESS_AUD` names it.
+- The token is from this Cloudflare team. `ACCESS_TEAM_DOMAIN` names it.
+- The token is not expired.
+- The email in the token is in `ACCESS_EMAILS`.
+
+The desk stays locked while one of those three settings has no value.
+
+The Access policy also decides who can sign in. The email check in the app is a second lock, for the day the policy has a mistake.
 
 The desk also refuses a form that a different website sends.
 
@@ -88,6 +100,9 @@ Each setting is an environment variable. Copy `.env.example` to `.env` to change
 | `SITE_TITLE` | `Fifteen Hundred` | The name on the sign at the top of each page. |
 | `SITE_TAGLINE` | `a ruck journal` | The handwritten line next to the sign. |
 | `EDIT_AUTH` | `access` | How the desk checks the visitor. See [Who can edit](#who-can-edit). |
+| `ACCESS_TEAM_DOMAIN` | empty | The Cloudflare Access team, like `myteam.cloudflareaccess.com`. |
+| `ACCESS_AUD` | empty | The AUD tag of the Access application that guards `/admin`. |
+| `ACCESS_EMAILS` | empty | The emails that may edit, with a comma between them. |
 | `RUCK_TODAY` | empty | Pretend today is this date, as `2027-06-15`. For the demo. |
 | `RUCK_DEMO` | empty | Set it to `1` to show a "demo data" label on each page. |
 
@@ -99,6 +114,7 @@ app/
   pages.py       The pages each visitor can open.
   admin.py       The desk: the edit pages at /admin.
   auth.py        Who may use the desk.
+  access.py      Checks the sign-in token from Cloudflare Access.
   forms.py       Reads and checks the add-a-ruck form.
   config.py      Settings from the environment.
   goal.py        The maths for the yearly goal. No database, no clock.
@@ -142,5 +158,5 @@ The pace marker shows where an even pace stands when the day starts. A morning w
 - [ ] Routes: private until a ruck is marked to share
 - [ ] Gear: miles on each pair of shoes, pack weight
 - [ ] Charts
-- [ ] Sign-in for the edit pages, with Cloudflare Access
+- [x] Sign-in for the edit pages, with Cloudflare Access
 - [ ] The tunnel and the public address
