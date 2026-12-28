@@ -1,0 +1,25 @@
+# A second copy of the app, filled with made-up rucks. Use it to see a busy year
+# and to take screenshots. It does not touch the real database.
+#
+#   Start:  docker compose -f docker-compose.demo.yml up -d --build
+#   Open:   http://localhost:8210
+#   Stop:   docker compose -f docker-compose.demo.yml down
+
+name: ruck-tracker-demo
+
+services:
+  demo:
+    build: .
+    container_name: ruck-tracker-demo
+    environment:
+      # The demo database is inside the container. It goes away with the container.
+      DATABASE_URL: sqlite:////tmp/demo.db
+      RUCK_DEMO: "1"
+      RUCK_TODAY: "2027-06-15"
+      EDIT_AUTH: local
+    command:
+      - sh
+      - -c
+      - alembic upgrade head && python -m app.demo && uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8200
+    ports:
+      - "127.0.0.1:8210:8200"

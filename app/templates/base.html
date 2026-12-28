@@ -14,12 +14,21 @@
     <link rel="stylesheet" href="/static/css/site.css?v={{ asset_version }}">
 </head>
 <body>
+    {% if site.demo %}
+    <p class="demo-note">Demo data. These rucks are made up.</p>
+    {% endif %}
+
     <header class="masthead">
         <div class="wrap masthead-row">
             <a class="sign" href="/">
                 <span class="sign-board">{{ site.title }}</span>
                 <span class="sign-hand">{{ site.tagline }}</span>
             </a>
+
+            <nav class="nav" aria-label="Main">
+                <a href="/"{% if here == "trailhead" %} aria-current="page"{% endif %}>Trailhead</a>
+                <a href="/rucks"{% if here == "log" %} aria-current="page"{% endif %}>The log</a>
+            </nav>
         </div>
     </header>
 
@@ -29,6 +38,7 @@
 
     <footer class="wrap footer">
         <p>Miles on foot with a pack, out of Northern Kentucky.</p>
+        <p><a href="/admin">The desk</a></p>
     </footer>
 </body>
 </html>

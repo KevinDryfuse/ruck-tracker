@@ -111,7 +111,7 @@
             <dd>
                 {% if goal.phase == "before" %}
                 <span class="value value-word">not yet</span>
-                <span class="note">starts 1 January</span>
+                <span class="note">starts January 1</span>
                 {% elif goal.ahead_by|abs < 0.05 %}
                 <span class="value value-word">on pace</span>
                 <span class="note">{{ goal.even_pace_per_day|miles(2) }} a day is even</span>
@@ -131,9 +131,15 @@
     <p class="hand register-hand">trail register</p>
     <h2 id="register-heading">Recent pages</h2>
 
+    {% if recent %}
+    {% set lines = recent %}
+    {% include "partials/ruck_lines.html" %}
+    <p class="more"><a href="/rucks">Read the whole log</a></p>
+    {% else %}
     <div class="sheet">
         <p class="sheet-hand">No pages yet.</p>
         <p>The first ruck of {{ goal.year }} signs in here.</p>
     </div>
+    {% endif %}
 </section>
 {% endblock %}

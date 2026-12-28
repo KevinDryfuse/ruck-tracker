@@ -10,6 +10,7 @@ dependencies = [
     "sqlalchemy>=2.0.0",
     "alembic>=1.13.0",
     "tzdata>=2024.1",
+    "python-multipart>=0.0.9",
 ]
 
 [dependency-groups]

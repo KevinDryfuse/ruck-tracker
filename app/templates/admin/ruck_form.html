@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}{{ "Edit a ruck" if ruck else "Add a ruck" }} · {{ site.title }}{% endblock %}
+
+{# One field: a label, the input, a hint and the error for that input. #}
+{% macro field(name, label, type="text", hint=None, inputmode=None, placeholder=None, required=False) %}
+<div class="field{% if form.errors[name] %} field-bad{% endif %}">
+    <label for="{{ name }}">{{ label }}</label>
+    <input id="{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ form.values[name] }}"
+           {%- if inputmode %} inputmode="{{ inputmode }}"{% endif %}
+           {%- if placeholder %} placeholder="{{ placeholder }}"{% endif %}
+           {%- if required %} required{% endif %}
+           {%- if hint or form.errors[name] %} aria-describedby="{{ name }}-help"{% endif %}
+           {%- if form.errors[name] %} aria-invalid="true"{% endif %} autocomplete="off">
+    {% if form.errors[name] %}
+    <p class="field-error" id="{{ name }}-help">{{ form.errors[name] }}</p>
+    {% elif hint %}
+    <p class="field-hint" id="{{ name }}-help">{{ hint }}</p>
+    {% endif %}
+</div>
+{% endmacro %}
+
+{% block content %}
+<section class="desk">
+    <p class="hand">the desk</p>
+    <h1>{{ "Edit a ruck" if ruck else "Add a ruck" }}</h1>
+
+    {% if form.errors %}
+    <p class="form-problem" role="alert">Fix the marked fields, then save again.</p>
+    {% endif %}
+
+    <form class="form" method="post" novalidate>
+        <div class="field-row">
+            {{ field("date", "Date", type="date", required=True) }}
+            {{ field("time", "Start time", type="time", hint="Optional. It stays private.") }}
+        </div>
+
+        <div class="field-row">
+            {{ field("miles", "Miles", inputmode="decimal", placeholder="4.25", required=True) }}
+            {{ field("duration", "Time on foot", placeholder="1:23", hint="1:23 is 1 hour 23 minutes. A plain number is minutes.") }}
+        </div>
+
+        <div class="field-row">
+            {{ field("pack_lb", "Pack weight, lb", inputmode="decimal", placeholder="35") }}
+            {{ field("climb_ft", "Climb, ft", inputmode="decimal", placeholder="400") }}
+        </div>
+
+        {{ field("title", "Title", placeholder="Night loop") }}
+
+        <div class="field{% if form.errors.log_entry %} field-bad{% endif %}">
+            <label for="log_entry">Log entry</label>
+            <textarea id="log_entry" name="log_entry" rows="8"
+                      {%- if form.errors.log_entry %} aria-invalid="true" aria-describedby="log_entry-help"{% endif %}>{{ form.values.log_entry }}</textarea>
+            {% if form.errors.log_entry %}
+            <p class="field-error" id="log_entry-help">{{ form.errors.log_entry }}</p>
+            {% else %}
+            <p class="field-hint">Leave an empty line between paragraphs.</p>
+            {% endif %}
+        </div>
+
+        <div class="form-actions">
+            <button class="btn" type="submit">{{ "Save the changes" if ruck else "Save the ruck" }}</button>
+            <a href="{{ '/rucks/' ~ ruck.id if ruck else '/admin' }}">Cancel</a>
+        </div>
+    </form>
+
+    {% if ruck %}
+    <details class="danger">
+        <summary>Delete this ruck</summary>
+        <form method="post" action="/admin/rucks/{{ ruck.id }}/delete">
+            <p>This removes the ruck and its log entry. You cannot undo it.</p>
+            <button class="btn btn-danger" type="submit">Delete it</button>
+        </form>
+    </details>
+    {% endif %}
+</section>
+{% endblock %}

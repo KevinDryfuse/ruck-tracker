@@ -1,0 +1,86 @@
+"""The pages each visitor can open."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import HTMLResponse
+
+from app import rucks
+from app.goal import goal_status
+from app.trail import build_trail
+
+router = APIRouter()
+
+
+def render(request: Request, template: str, context: dict, status_code: int = 200) -> HTMLResponse:
+    return request.app.state.templates.TemplateResponse(request, template, context, status_code=status_code)
+
+
+@router.get("/healthz")
+def healthz() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@router.get("/", response_class=HTMLResponse)
+def trailhead(request: Request) -> HTMLResponse:
+    state = request.app.state
+    settings = state.settings
+
+    with state.open_session() as session:
+        miles_done = rucks.miles_in_year(session, settings.goal_year)
+        recent = rucks.recent_rucks(session, limit=5)
+
+    status = goal_status(
+        year=settings.goal_year,
+        target_miles=settings.goal_miles,
+        miles_done=miles_done,
+        today=state.local_today(),
+    )
+    return render(
+        request,
+        "trailhead.html",
+        {"here": "trailhead", "goal": status, "trail": build_trail(status), "recent": recent},
+    )
+
+
+@router.get("/rucks", response_class=HTMLResponse)
+def log(request: Request, year: int | None = None) -> HTMLResponse:
+    state = request.app.state
+
+    with state.open_session() as session:
+        years = rucks.years_with_rucks(session)
+        if year is None:
+            # Open on the newest year that has a ruck. Use the goal year for an empty log.
+            year = years[0] if years else state.settings.goal_year
+        months = rucks.months_in_year(session, year)
+
+    return render(
+        request,
+        "log.html",
+        {
+            "here": "log",
+            "year": year,
+            "years": years,
+            "months": months,
+            "ruck_count": sum(len(month.rucks) for month in months),
+            "year_miles": sum(month.miles for month in months),
+        },
+    )
+
+
+@router.get("/rucks/{ruck_id}", response_class=HTMLResponse)
+def ruck_page(request: Request, ruck_id: int) -> HTMLResponse:
+    state = request.app.state
+
+    with state.open_session() as session:
+        ruck = rucks.get_ruck(session, ruck_id)
+        if ruck is None:
+            raise HTTPException(status_code=404)
+        number = rucks.page_number(session, ruck)
+        before, after = rucks.neighbours(session, ruck)
+
+    return render(
+        request,
+        "ruck.html",
+        {"here": "log", "ruck": ruck, "page_number": number, "before": before, "after": after},
+    )

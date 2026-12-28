@@ -8,7 +8,9 @@ The app shows the goal, the pace to hit it, and a page for each ruck. It runs at
 
 - The Trailhead page: miles done, miles to go, days left, miles needed each day, and ahead or behind an even pace.
 - A countdown before the goal year starts.
-- The `rucks` table and its migration.
+- The log: each ruck of a year, by month, with the miles for each month.
+- A page for each ruck: miles, pack weight, time, pace, climb and the log entry.
+- The desk at `/admin`: add a ruck by hand, change it, delete it.
 
 See [the plan](#the-plan) for what comes next.
 
@@ -32,6 +34,16 @@ The database is one SQLite file: `data/ruck.db`. The `data` folder stays on the 
 
 The port is open to this PC only. The tunnel is the way in from outside.
 
+## See it with a busy year
+
+The demo is a second copy of the app with made-up rucks. It does not touch the real database.
+
+```
+docker compose -f docker-compose.demo.yml up -d --build
+```
+
+Open http://localhost:8210. Stop it with `docker compose -f docker-compose.demo.yml down`.
+
 ## Work on it
 
 You need [uv](https://docs.astral.sh/uv/) and Python 3.13.
@@ -48,6 +60,21 @@ uv run alembic upgrade head
 uv run uvicorn app.main:create_app --factory --reload --port 8200
 ```
 
+## Who can edit
+
+Each visitor can read the pages. Only the owner can use the desk at `/admin`.
+
+`EDIT_AUTH` sets how the desk checks the visitor:
+
+- `access` is the default. The desk asks Cloudflare Access who the visitor is. That check is not built yet, so the desk refuses each visitor in this mode.
+- `local` trusts the PC. Use it only while the port is closed to the network. In this mode the desk still refuses a request that arrives through Cloudflare.
+
+The desk also refuses a form that a different website sends.
+
+## What stays private
+
+The pages show the date of a ruck and not its start time. The app does not store heart rate.
+
 ## Settings
 
 Each setting is an environment variable. Copy `.env.example` to `.env` to change one.
@@ -60,19 +87,28 @@ Each setting is an environment variable. Copy `.env.example` to `.env` to change
 | `GOAL_MILES` | `1500` | The miles to reach. |
 | `SITE_TITLE` | `Fifteen Hundred` | The name on the sign at the top of each page. |
 | `SITE_TAGLINE` | `a ruck journal` | The handwritten line next to the sign. |
+| `EDIT_AUTH` | `access` | How the desk checks the visitor. See [Who can edit](#who-can-edit). |
+| `RUCK_TODAY` | empty | Pretend today is this date, as `2027-06-15`. For the demo. |
+| `RUCK_DEMO` | empty | Set it to `1` to show a "demo data" label on each page. |
 
 ## Layout
 
 ```
 app/
-  main.py        The web app and its pages.
+  main.py        Builds the web app.
+  pages.py       The pages each visitor can open.
+  admin.py       The desk: the edit pages at /admin.
+  auth.py        Who may use the desk.
+  forms.py       Reads and checks the add-a-ruck form.
   config.py      Settings from the environment.
   goal.py        The maths for the yearly goal. No database, no clock.
   trail.py       Positions for the trail drawing on the Trailhead page.
   rucks.py       Questions the pages ask about rucks.
   models.py      Database tables.
   db.py          Database setup.
-  units.py       Metres to miles and back.
+  units.py       Metres, miles, feet and durations.
+  formatting.py  How numbers, dates and text look on the pages.
+  demo.py        Made-up rucks for the demo.
   templates/     The pages.
   static/        The stylesheet and images.
 migrations/      Database changes, in order.
@@ -98,9 +134,10 @@ The pace marker shows where an even pace stands when the day starts. A morning w
 ## The plan
 
 - [x] The goal and the Trailhead page
-- [ ] Add a ruck by hand: date, miles, pack weight, log entry
+- [x] Add a ruck by hand: date, miles, pack weight, log entry
+- [x] The log and a page for each ruck
 - [ ] Take workouts from Apple Health
-- [ ] A page for each ruck, with photos
+- [ ] Photos on a ruck page
 - [ ] Routes: private until a ruck is marked to share
 - [ ] Gear: miles on each pair of shoes, pack weight
 - [ ] Charts

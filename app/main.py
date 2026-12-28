@@ -1,4 +1,4 @@
-"""The web app."""
+"""Build the web app."""
 
 from __future__ import annotations
 
@@ -12,12 +12,12 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import sessionmaker
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app import admin, pages
 from app.config import Settings, load_settings
 from app.db import make_engine
-from app.goal import goal_status
-from app.rucks import miles_in_year
-from app.trail import build_trail
+from app.formatting import FILTERS
 
 APP_DIR = Path(__file__).parent
 
@@ -34,17 +34,10 @@ CONTENT_SECURITY_POLICY = "; ".join(
     ]
 )
 
-
-def fmt_miles(value: float, places: int = 1) -> str:
-    return f"{value:,.{places}f}"
-
-
-def fmt_whole(value: float) -> str:
-    return f"{value:,.0f}"
-
-
-def fmt_percent(value: float) -> str:
-    return f"{value:.2f}%"
+ERROR_HEADINGS = {
+    403: "This gate is locked",
+    404: "Off the trail",
+}
 
 
 def asset_version() -> str:
@@ -61,30 +54,34 @@ def create_app(
     """Build the app. Tests give their own settings and their own date."""
     settings = settings or load_settings()
     engine = make_engine(settings.database_url)
-    open_session = sessionmaker(engine, expire_on_commit=False)
 
     def local_today() -> date:
         if today is not None:
             return today()
+        if settings.today_override is not None:
+            return settings.today_override
         return datetime.now(settings.tz).date()
+
+    templates = Jinja2Templates(directory=APP_DIR / "templates")
+    templates.env.filters.update(FILTERS)
+    templates.env.globals["site"] = {
+        "title": settings.site_title,
+        "tagline": settings.site_tagline,
+        "demo": settings.demo,
+    }
+    templates.env.globals["asset_version"] = asset_version()
 
     # The API docs pages are off. This site has pages, not a public API.
     app = FastAPI(title=settings.site_title, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
     app.state.engine = engine
-    app.state.open_session = open_session
+    app.state.open_session = sessionmaker(engine, expire_on_commit=False)
+    app.state.local_today = local_today
+    app.state.templates = templates
 
     app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
-
-    templates = Jinja2Templates(directory=APP_DIR / "templates")
-    templates.env.filters["miles"] = fmt_miles
-    templates.env.filters["whole"] = fmt_whole
-    templates.env.filters["percent"] = fmt_percent
-    templates.env.globals["site"] = {
-        "title": settings.site_title,
-        "tagline": settings.site_tagline,
-    }
-    templates.env.globals["asset_version"] = asset_version()
+    app.include_router(pages.router)
+    app.include_router(admin.router)
 
     @app.middleware("http")
     async def add_security_headers(request: Request, call_next):
@@ -92,27 +89,25 @@ def create_app(
         response.headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        if request.url.path.startswith("/admin"):
+            # Keep the edit pages out of shared caches and search results.
+            response.headers.setdefault("Cache-Control", "no-store")
+            response.headers.setdefault("X-Robots-Tag", "noindex")
         return response
 
-    @app.get("/healthz")
-    def healthz() -> dict[str, str]:
-        return {"status": "ok"}
-
-    @app.get("/", response_class=HTMLResponse)
-    def trailhead(request: Request) -> HTMLResponse:
-        with open_session() as session:
-            miles_done = miles_in_year(session, settings.goal_year)
-
-        status = goal_status(
-            year=settings.goal_year,
-            target_miles=settings.goal_miles,
-            miles_done=miles_done,
-            today=local_today(),
-        )
+    @app.exception_handler(StarletteHTTPException)
+    async def show_error_page(request: Request, error: StarletteHTTPException) -> HTMLResponse:
         return templates.TemplateResponse(
             request,
-            "trailhead.html",
-            {"goal": status, "trail": build_trail(status)},
+            "error.html",
+            {
+                "here": None,
+                "status_code": error.status_code,
+                "heading": ERROR_HEADINGS.get(error.status_code, "Something went wrong"),
+                # Show our own messages. Hide the stock ones, like "Not Found".
+                "detail": error.detail if error.status_code == 403 else None,
+            },
+            status_code=error.status_code,
         )
 
     return app

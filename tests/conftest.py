@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date, datetime, time
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app.config import Settings
+from app.config import EDIT_AUTH_ACCESS, EDIT_AUTH_LOCAL, Settings
 from app.db import Base
 from app.main import create_app
 from app.models import Ruck
@@ -16,8 +17,9 @@ from app.units import miles_to_meters
 
 @pytest.fixture
 def settings(tmp_path) -> Settings:
+    """Settings for a PC with the edit pages open, like a dev machine."""
     database = (tmp_path / "test.db").as_posix()
-    return Settings(database_url=f"sqlite:///{database}")
+    return Settings(database_url=f"sqlite:///{database}", edit_auth=EDIT_AUTH_LOCAL)
 
 
 @pytest.fixture
@@ -25,8 +27,8 @@ def make_app(settings):
     """Return a function that builds the app with a fixed date for "today"."""
     apps = []
 
-    def build(today: date = date(2027, 3, 1)):
-        app = create_app(settings, today=lambda: today)
+    def build(today: date = date(2027, 3, 1), *, edit_auth: str = EDIT_AUTH_LOCAL):
+        app = create_app(replace(settings, edit_auth=edit_auth), today=lambda: today)
         Base.metadata.create_all(app.state.engine)
         apps.append(app)
         return app
@@ -38,19 +40,26 @@ def make_app(settings):
 
 
 @pytest.fixture
-def add_ruck():
-    """Return a function that saves one ruck of the given miles on the given day."""
+def locked_app(make_app):
+    """The app as the internet sees it: the edit pages ask for sign-in."""
+    return make_app(edit_auth=EDIT_AUTH_ACCESS)
 
-    def add(app, day: date, miles: float) -> None:
+
+@pytest.fixture
+def add_ruck():
+    """Return a function that saves one ruck. It returns the id of the ruck."""
+
+    def add(app, day: date, miles: float, *, start: time = time(12, 0), **columns) -> int:
         with app.state.open_session() as session:
-            session.add(
-                Ruck(
-                    started_at=datetime.combine(day, time(12, 0)),
-                    local_date=day,
-                    distance_m=miles_to_meters(miles),
-                )
+            ruck = Ruck(
+                started_at=datetime.combine(day, start),
+                local_date=day,
+                distance_m=miles_to_meters(miles),
+                **columns,
             )
+            session.add(ruck)
             session.commit()
+            return ruck.id
 
     return add
 
@@ -58,6 +67,17 @@ def add_ruck():
 @pytest.fixture
 def client_for():
     def build(app) -> TestClient:
-        return TestClient(app)
+        return TestClient(app, follow_redirects=False)
 
     return build
+
+
+@pytest.fixture
+def all_rucks():
+    """Return a function that reads each saved ruck, oldest first."""
+
+    def read(app) -> list[Ruck]:
+        with app.state.open_session() as session:
+            return list(session.query(Ruck).order_by(Ruck.id))
+
+    return read

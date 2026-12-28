@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}The desk · {{ site.title }}{% endblock %}
+
+{% block content %}
+<section class="desk">
+    <p class="hand">staff only</p>
+    <h1>The desk</h1>
+    <p><a class="btn" href="/admin/rucks/new">Add a ruck</a></p>
+
+    {% if recent %}
+    <ol class="desk-list">
+        {% for ruck in recent %}
+        <li>
+            <span class="desk-date">{{ ruck.local_date|short_date }}, {{ ruck.local_date.year }}</span>
+            <span class="desk-title">{{ ruck.heading }}</span>
+            <span class="desk-miles">{{ ruck.miles|miles(2) }} mi</span>
+            <a href="/admin/rucks/{{ ruck.id }}/edit">Edit</a>
+        </li>
+        {% endfor %}
+    </ol>
+    {% else %}
+    <p class="desk-empty">No rucks yet.</p>
+    {% endif %}
+</section>
+{% endblock %}

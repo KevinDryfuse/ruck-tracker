@@ -74,8 +74,46 @@ a {
 
 .masthead-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
+    gap: 0.7rem 1.5rem;
+}
+
+.nav {
+    display: flex;
+    gap: 1.3rem;
+    font-family: var(--font-sign);
+    font-size: 1.05rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.nav a {
+    padding: 0.2rem 0;
+    border-bottom: 2px solid transparent;
+    color: var(--bark);
+    text-decoration: none;
+}
+
+.nav a:hover,
+.nav a[aria-current="page"] {
+    border-bottom-color: var(--blaze);
+    color: var(--forest);
+}
+
+.demo-note {
+    margin: 0;
+    padding: 0.3rem 1rem;
+    background: var(--bark);
+    color: var(--sign-letter);
+    font-family: var(--font-sign);
+    font-size: 0.9rem;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-align: center;
+    text-transform: uppercase;
 }
 
 .sign {
@@ -409,6 +447,432 @@ a {
     margin: 0;
 }
 
+.footer p + p {
+    margin-top: 0.4rem;
+    font-style: normal;
+}
+
+.footer a {
+    color: var(--ink-soft);
+}
+
+/* ---------- Page headings ---------- */
+
+h1 {
+    margin: 0.2rem 0 0;
+    color: var(--forest);
+    font-size: clamp(2rem, 7vw, 2.8rem);
+    font-weight: 600;
+    line-height: 1.15;
+}
+
+.num {
+    font-family: var(--font-num);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+}
+
+.unit {
+    color: var(--ink-soft);
+}
+
+/* ---------- Register lines: one ruck each ---------- */
+
+.lines {
+    max-width: 44rem;
+    margin: 0 auto;
+    padding: 0;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    background: var(--paper-card);
+    box-shadow: 0 1px 0 rgba(42, 37, 29, 0.05), 0 14px 22px -18px rgba(42, 37, 29, 0.5);
+    list-style: none;
+    text-align: left;
+}
+
+.lines li + li {
+    border-top: 1px solid var(--rule);
+}
+
+.line {
+    display: grid;
+    grid-template-columns: 6.2rem 1fr auto;
+    align-items: baseline;
+    gap: 0 1rem;
+    padding: 0.8rem 1.1rem;
+    color: var(--ink);
+    text-decoration: none;
+}
+
+.line:hover {
+    background: rgba(217, 98, 43, 0.07);
+}
+
+.line-date {
+    color: var(--ember);
+    font-family: var(--font-hand);
+    font-size: 1.45rem;
+    line-height: 1.1;
+}
+
+.line-main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.line-title {
+    color: var(--forest);
+    font-weight: 600;
+}
+
+.line-meta {
+    color: var(--bark);
+    font-family: var(--font-sign);
+    font-size: 0.95rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.line-excerpt {
+    color: var(--ink-soft);
+    font-size: 0.95rem;
+    font-style: italic;
+}
+
+.line-miles {
+    color: var(--forest);
+    font-family: var(--font-num);
+    font-size: 1.15rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+}
+
+.line-miles .unit {
+    font-family: var(--font-text);
+    font-size: 0.9rem;
+    font-weight: 400;
+    letter-spacing: 0;
+}
+
+.more {
+    margin: 1.2rem 0 0;
+}
+
+/* ---------- The log ---------- */
+
+.log-head {
+    padding: 2.5rem 0 0.5rem;
+    text-align: center;
+}
+
+.log-total {
+    margin: 0.5rem 0 0;
+    color: var(--pine);
+    font-size: 1.15rem;
+}
+
+.log-total .dot {
+    margin: 0 0.4rem;
+    color: var(--rule);
+}
+
+.years {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.4rem 1.1rem;
+    margin-top: 1rem;
+    font-family: var(--font-num);
+}
+
+.years a[aria-current="page"] {
+    color: var(--ember);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.month {
+    max-width: 44rem;
+    margin: 2.2rem auto 0;
+}
+
+.month-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.6rem;
+    padding: 0 0.2rem;
+}
+
+.month-head h2 {
+    margin: 0;
+    color: var(--bark);
+    font-family: var(--font-sign);
+    font-size: 1.25rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.month-total {
+    margin: 0;
+    color: var(--ink-soft);
+}
+
+.month-total .num {
+    color: var(--forest);
+}
+
+.log-head + .sheet {
+    margin-top: 2rem;
+}
+
+/* ---------- One ruck ---------- */
+
+.ruck-head {
+    padding: 2.5rem 0 0;
+    text-align: center;
+}
+
+.ruck-date {
+    margin: 0.5rem 0 0;
+    color: var(--pine);
+    font-size: 1.15rem;
+}
+
+.tiles-fit {
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    max-width: 48rem;
+    margin-right: auto;
+    margin-left: auto;
+}
+
+.entry {
+    max-width: 44rem;
+    margin-top: 2rem;
+}
+
+.entry p {
+    color: var(--ink);
+    /* Keep the line breaks typed in the log entry. */
+    white-space: pre-line;
+}
+
+.entry p + p {
+    margin-top: 2rem;
+}
+
+.turn {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    max-width: 44rem;
+    margin: 2.5rem auto 0;
+}
+
+.turn a {
+    display: flex;
+    flex-direction: column;
+    text-decoration: none;
+}
+
+.turn-on {
+    margin-left: auto;
+    text-align: right;
+}
+
+.turn-label {
+    color: var(--bark);
+    font-family: var(--font-sign);
+    font-size: 0.9rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.turn-date {
+    color: var(--ember);
+    font-family: var(--font-hand);
+    font-size: 1.5rem;
+    line-height: 1.1;
+}
+
+/* ---------- Buttons ---------- */
+
+.btn {
+    display: inline-block;
+    padding: 0.6rem 1.3rem 0.55rem;
+    border: 1px solid var(--forest);
+    border-radius: 4px;
+    background: var(--pine);
+    color: var(--paper-card);
+    cursor: pointer;
+    font-family: var(--font-sign);
+    font-size: 1.1rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    line-height: 1.2;
+    text-decoration: none;
+    text-transform: uppercase;
+}
+
+.btn:hover {
+    background: var(--forest);
+}
+
+.btn-danger {
+    border-color: #6f2a12;
+    background: var(--ember);
+}
+
+.btn-danger:hover {
+    background: #6f2a12;
+}
+
+/* ---------- The desk: edit pages ---------- */
+
+.desk {
+    max-width: 40rem;
+    margin: 0 auto;
+    padding: 2.5rem 0 0;
+}
+
+.desk-list {
+    margin: 1.5rem 0 0;
+    padding: 0;
+    border-top: 1px solid var(--rule);
+    list-style: none;
+}
+
+.desk-list li {
+    display: grid;
+    grid-template-columns: 8.5rem 1fr auto auto;
+    align-items: baseline;
+    gap: 0 1rem;
+    padding: 0.6rem 0.2rem;
+    border-bottom: 1px solid var(--rule);
+}
+
+.desk-date {
+    color: var(--ink-soft);
+    font-size: 0.95rem;
+}
+
+.desk-miles {
+    font-family: var(--font-num);
+    font-size: 0.95rem;
+}
+
+.desk-empty {
+    color: var(--ink-soft);
+    font-style: italic;
+}
+
+.form {
+    margin-top: 1.5rem;
+}
+
+.field-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 1rem;
+}
+
+.field {
+    margin-bottom: 1.1rem;
+}
+
+.field label {
+    display: block;
+    margin-bottom: 0.25rem;
+    color: var(--bark);
+    font-family: var(--font-sign);
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.field input,
+.field textarea {
+    width: 100%;
+    padding: 0.6rem 0.7rem;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    background: var(--paper-card);
+    color: var(--ink);
+    font: inherit;
+}
+
+.field textarea {
+    line-height: 1.5;
+    resize: vertical;
+}
+
+.field input:focus,
+.field textarea:focus {
+    border-color: var(--pine);
+    outline: 2px solid var(--pine);
+    outline-offset: 1px;
+}
+
+.field-hint,
+.field-error {
+    margin: 0.25rem 0 0;
+    font-size: 0.9rem;
+}
+
+.field-hint {
+    color: var(--ink-soft);
+    font-style: italic;
+}
+
+.field-error,
+.form-problem {
+    color: #8f2f12;
+    font-weight: 600;
+}
+
+.field-bad input,
+.field-bad textarea {
+    border-color: #8f2f12;
+}
+
+.form-actions {
+    display: flex;
+    align-items: center;
+    gap: 1.3rem;
+    margin-top: 0.5rem;
+}
+
+.danger {
+    margin-top: 2.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--rule);
+}
+
+.danger summary {
+    color: #8f2f12;
+    cursor: pointer;
+}
+
+/* ---------- Error pages ---------- */
+
+.lost {
+    padding: 4rem 0 2rem;
+    text-align: center;
+}
+
+.lost p {
+    margin: 1rem 0 0;
+}
+
 /* ---------- Phones ---------- */
 
 @media (max-width: 40rem) {
@@ -427,5 +891,26 @@ a {
 
     .sign-board {
         font-size: 1.25rem;
+    }
+
+    .line {
+        grid-template-columns: 1fr auto;
+        padding: 0.7rem 0.9rem;
+    }
+
+    .line-date {
+        grid-column: 1 / -1;
+    }
+
+    .field-row {
+        grid-template-columns: 1fr;
+    }
+
+    .desk-list li {
+        grid-template-columns: 1fr auto;
+    }
+
+    .desk-date {
+        grid-column: 1 / -1;
     }
 }

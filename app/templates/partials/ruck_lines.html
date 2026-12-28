@@ -1,0 +1,16 @@
+{# One line for each ruck, like the lines of a trail register. Needs `lines`: a list of rucks. #}
+<ol class="lines">
+    {% for ruck in lines %}
+    <li>
+        <a class="line" href="/rucks/{{ ruck.id }}">
+            <span class="line-date">{{ ruck.local_date|short_date }}</span>
+            <span class="line-main">
+                <span class="line-title">{{ ruck.heading }}</span>
+                {% if ruck.summary %}<span class="line-meta">{{ ruck.summary }}</span>{% endif %}
+                {% if ruck.log_entry %}<span class="line-excerpt">{{ ruck.log_entry|excerpt }}</span>{% endif %}
+            </span>
+            <span class="line-miles">{{ ruck.miles|miles(2) }}<span class="unit"> mi</span></span>
+        </a>
+    </li>
+    {% endfor %}
+</ol>

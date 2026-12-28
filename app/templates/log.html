@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}The log, {{ year }} · {{ site.title }}{% endblock %}
+
+{% block content %}
+<section class="log-head">
+    <p class="hand">trail register</p>
+    <h1>The {{ year }} log</h1>
+    {% if months %}
+    <p class="log-total">
+        <span class="num">{{ ruck_count }}</span> {{ "ruck" if ruck_count == 1 else "rucks" }}
+        <span class="dot" aria-hidden="true">·</span>
+        <span class="num">{{ year_miles|miles }}</span> miles
+    </p>
+    {% endif %}
+
+    {% if years|length > 1 %}
+    <nav class="years" aria-label="Years">
+        {% for other in years %}
+        <a href="/rucks?year={{ other }}"{% if other == year %} aria-current="page"{% endif %}>{{ other }}</a>
+        {% endfor %}
+    </nav>
+    {% endif %}
+</section>
+
+{% if months %}
+{% for month in months %}
+<section class="month" aria-labelledby="month-{{ month.first_day.month }}">
+    <header class="month-head">
+        <h2 id="month-{{ month.first_day.month }}">{{ month.first_day|month_year }}</h2>
+        <p class="month-total"><span class="num">{{ month.miles|miles }}</span> mi</p>
+    </header>
+    {% set lines = month.rucks %}
+    {% include "partials/ruck_lines.html" %}
+</section>
+{% endfor %}
+{% else %}
+<div class="sheet">
+    <p class="sheet-hand">No pages yet.</p>
+    <p>The first ruck of {{ year }} signs in here.</p>
+</div>
+{% endif %}
+{% endblock %}

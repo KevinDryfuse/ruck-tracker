@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}{{ ruck.heading }}, {{ ruck.local_date|short_date }} · {{ site.title }}{% endblock %}
+{% block description %}{{ ruck.miles|miles(2) }} miles on {{ ruck.local_date|long_date }}.{% endblock %}
+
+{% block content %}
+<article class="ruck">
+    <header class="ruck-head">
+        <p class="hand">page {{ page_number }} of {{ ruck.local_date.year }}</p>
+        <h1>{{ ruck.heading }}</h1>
+        <p class="ruck-date">{{ ruck.local_date|long_date }}</p>
+    </header>
+
+    <dl class="tiles tiles-fit">
+        <div class="tile">
+            <dt>Miles</dt>
+            <dd><span class="value">{{ ruck.miles|miles(2) }}</span> <span class="unit">mi</span></dd>
+        </div>
+        {% if ruck.pack_weight_lb is not none %}
+        <div class="tile">
+            <dt>Pack</dt>
+            <dd><span class="value">{{ ruck.pack_weight_lb|weight }}</span> <span class="unit">lb</span></dd>
+        </div>
+        {% endif %}
+        {% if ruck.duration_s is not none %}
+        <div class="tile">
+            <dt>Time</dt>
+            <dd><span class="value">{{ ruck.duration_s|clock }}</span> <span class="unit">h:min</span></dd>
+        </div>
+        {% endif %}
+        {% if ruck.pace %}
+        <div class="tile">
+            <dt>Pace</dt>
+            <dd><span class="value">{{ ruck.pace }}</span> <span class="unit">/mi</span></dd>
+        </div>
+        {% endif %}
+        {% if ruck.climb_ft is not none %}
+        <div class="tile">
+            <dt>Climb</dt>
+            <dd><span class="value">{{ ruck.climb_ft|whole }}</span> <span class="unit">ft</span></dd>
+        </div>
+        {% endif %}
+    </dl>
+
+    {% if ruck.log_entry %}
+    <div class="sheet entry">
+        {% for block in ruck.log_entry|paragraphs %}
+        <p>{{ block }}</p>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <nav class="turn" aria-label="Other pages">
+        {% if before %}
+        <a class="turn-back" rel="prev" href="/rucks/{{ before.id }}">
+            <span class="turn-label">Earlier</span>
+            <span class="turn-date">{{ before.local_date|short_date }}</span>
+        </a>
+        {% endif %}
+        {% if after %}
+        <a class="turn-on" rel="next" href="/rucks/{{ after.id }}">
+            <span class="turn-label">Later</span>
+            <span class="turn-date">{{ after.local_date|short_date }}</span>
+        </a>
+        {% endif %}
+    </nav>
+</article>
+{% endblock %}
