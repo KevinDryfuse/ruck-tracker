@@ -50,7 +50,7 @@ body::before {
     position: fixed;
     inset: 0;
     z-index: -1;
-    background: url("/static/img/contours.svg") center / cover no-repeat;
+    background: url("/static/img/contours.svg?v=3") center / cover no-repeat;
     opacity: 0.16;
     pointer-events: none;
 }

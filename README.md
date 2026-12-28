@@ -112,6 +112,7 @@ app/
   templates/     The pages.
   static/        The stylesheet and images.
 migrations/      Database changes, in order.
+tools/           Scripts that make the drawings.
 tests/           The tests.
 ```
 
