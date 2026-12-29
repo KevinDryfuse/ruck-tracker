@@ -1,12 +1,12 @@
 """The map of a route: the line of the ruck over the contour lines of the ground.
 
 The server draws the map as SVG. The page needs no map service and no script.
+The drawing holds no latitude and no longitude. It has its own numbers, from 0 to WIDTH.
 
-What the map never shows:
-- A point inside a hidden place. app.places has the circles.
-- A route whose start or end no circle hides.
-- A latitude or a longitude. The drawing has its own numbers, from 0 to WIDTH.
-- The hidden part in any other way. The frame comes from the visible part alone.
+The map shows the whole route, unless the HIDE_ROUTE_ENDS setting is on. Then:
+- The map shows no point inside a hidden place. app.places has the circles.
+- A route gets no map when no circle hides its start or its end.
+- The frame comes from the visible part alone. The hidden part changes nothing on the map.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import Settings
 from app.health import unpack_route
 from app.models import Route, Ruck
 from app.places import EARTH_RADIUS_M, Circle, all_places, circles_of, distance_m, is_hidden
@@ -114,6 +115,8 @@ class Sketch:
     height: int
     # Each visible part of the route, as the "points" of an SVG polyline.
     lines: tuple[str, ...]
+    # True when the map leaves off the ground near the start and the end.
+    ends_hidden: bool
     contours: tuple[Contour, ...]
     # Feet of height between two contour lines. None for a map with no contour lines.
     interval_ft: int | None
@@ -424,11 +427,15 @@ def scale_bar(width_m: float) -> tuple[float, str]:
     return 100 * metres / width_m, label
 
 
-def build_sketch(points: Sequence, circles: Sequence[Circle], terrain_dir: str) -> Sketch | None:
-    """Draw the map of a route. Return None when the map has nothing to show, or must show nothing."""
-    if len(points) < 2 or not ends_are_hidden(points, circles):
+def build_sketch(points: Sequence, circles: Sequence[Circle] | None, terrain_dir: str) -> Sketch | None:
+    """Draw the map of a route. Return None when the map has nothing to show, or must show nothing.
+
+    `circles` are the hidden places. None means the map hides nothing and shows the whole route.
+    """
+    hide = circles is not None
+    if len(points) < 2 or (hide and not ends_are_hidden(points, circles)):
         return None
-    parts = visible_parts(points, circles)
+    parts = visible_parts(points, circles or ())
     if not parts:
         return None
 
@@ -443,6 +450,7 @@ def build_sketch(points: Sequence, circles: Sequence[Circle], terrain_dir: str) 
         width=WIDTH,
         height=frame.height,
         lines=lines,
+        ends_hidden=hide,
         contours=contours,
         interval_ft=interval_ft,
         scale_percent=scale_percent,
@@ -451,21 +459,26 @@ def build_sketch(points: Sequence, circles: Sequence[Circle], terrain_dir: str) 
 
 
 @lru_cache(maxsize=64)
-def sketch_of(packed: bytes, circles: tuple[Circle, ...], terrain_dir: str) -> Sketch | None:
+def sketch_of(packed: bytes, circles: tuple[Circle, ...] | None, terrain_dir: str) -> Sketch | None:
     """Draw the map of a packed route. Keep the last maps, because a map takes time to draw."""
     return build_sketch(unpack_route(packed), circles, terrain_dir)
 
 
-def shared_sketch(session: Session, ruck_id: int, terrain_dir: str) -> Sketch | None:
+def circles_to_use(session: Session, settings: Settings) -> tuple[Circle, ...] | None:
+    """The circles that the maps leave off. None when the maps show the whole route."""
+    return circles_of(all_places(session)) if settings.hide_route_ends else None
+
+
+def shared_sketch(session: Session, ruck_id: int, settings: Settings) -> Sketch | None:
     """The map for the page of a ruck. None unless the desk shared the route."""
     packed = session.scalar(select(Route.points).where(Route.ruck_id == ruck_id, Route.shared.is_(True)))
     if packed is None:
         return None
-    return sketch_of(packed, circles_of(all_places(session)), terrain_dir)
+    return sketch_of(packed, circles_to_use(session, settings), settings.terrain_dir)
 
 
-def preview_sketch(session: Session, ruck: Ruck, terrain_dir: str) -> Sketch | None:
+def preview_sketch(session: Session, ruck: Ruck, settings: Settings) -> Sketch | None:
     """The map for the desk. It is the same map the page shows after the desk shares the route."""
     if ruck.route is None:
         return None
-    return sketch_of(ruck.route.points, circles_of(all_places(session)), terrain_dir)
+    return sketch_of(ruck.route.points, circles_to_use(session, settings), settings.terrain_dir)

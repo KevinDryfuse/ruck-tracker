@@ -201,31 +201,26 @@ The files are the "skadi" tiles of the Terrain Tiles set on the AWS Open Data re
 
 Each ruck from the import has a route. The route is private. To show it, open the ruck at the desk, tick **Show this map on the page of the ruck**, and save. Clear the box to take the map off the page.
 
-The server draws the map as SVG: the line of the route over the contour lines of the ground. The contour lines come from the terrain files. The page uses no map service and no script.
+The server draws the map as SVG: the line of the route over the contour lines of the ground. The contour lines come from the terrain files. The page uses no map service and no script. The page holds no latitude and no longitude, because the drawing has its own numbers.
 
-### Hidden places
+The map shows the whole route, from the start to the end. A reader who knows the area can see where the ruck starts. A route under 150 metres is too short for a map.
 
-A route starts and ends at a place. Each place gets a circle, and no map draws a point inside a circle.
+### Hide the start and the end
+
+Set `HIDE_ROUTE_ENDS=1` to leave the ground near each start and each end off each map.
+
+A route starts and ends at a place. Each place has a circle. With the setting on, no map draws a point inside a circle.
 
 - The radius of a circle is 800 metres. That is about half a mile.
 - The centre of a circle is not the place. It is 160 to 400 metres away, in a random direction.
 - A circle never moves. Each later route from the same place gets the same cut.
 - Each circle cuts each route, also a route that only passes through.
-- The import makes the circles. At start-up, `python -m app.places` makes them for each saved route.
+- A route gets no map when no circle hides its start or its end.
+- The frame fits the visible part alone.
 
-The map shows nothing when it is not safe:
+The import makes the circles in each case. At start-up, `python -m app.places` makes them for each saved route. So the circles are ready when the setting goes on.
 
-- No map for a route that is not shared.
-- No map when no circle hides the start or the end.
-- No map when less than 150 metres of the route are outside the circles.
-
-The page holds no latitude and no longitude. The drawing has its own numbers, and the frame fits the visible part alone.
-
-### What a shared map still tells
-
-A shared map shows where the route goes. A reader who knows the area knows the roads.
-
-The page shows the miles of the ruck. The miles less the length of the line give the length of the hidden part. With many shared routes from one place, a reader can work out the area around that place. The cover is weaker with each shared route from home. A route that starts at a trailhead does not have this cost.
+The setting does not hide a place fully. The page shows the miles of the ruck. The miles less the length of the line give the length of the hidden part. With many shared routes from one place, a reader can work out the area around that place.
 
 ## Photos
 
@@ -292,7 +287,7 @@ Bring a copy back:
 
 The pages show the date of a ruck and not its start time.
 
-The import keeps the GPS route of a ruck in the database. A route is private until the desk shares it. A shared route is a map on the page of its ruck. The map never draws the ground near a place where a ruck starts or ends. See [The map of a route](#the-map-of-a-route). Deleting a ruck deletes its route.
+The import keeps the GPS route of a ruck in the database. A route is private until the desk shares it. A shared route is a map on the page of its ruck. The map shows the whole route, from the start to the end. A setting can leave the ground near each start and each end off each map. See [The map of a route](#the-map-of-a-route). Deleting a ruck deletes its route.
 
 The app sends a route to no service. The climb comes from terrain files on the disk.
 
@@ -322,6 +317,7 @@ Each setting is an environment variable. Copy `.env.example` to `.env` to change
 | `RUCK_WORKOUT_TYPES` | `hiking` | A workout is a ruck when its name has one of these words. Put a comma between them. |
 | `DEFAULT_PACK_LB` | `45` | The pack weight of a ruck from the import, in pounds. `0` leaves it empty. |
 | `TERRAIN_DIR` | `terrain` | The folder with the terrain files for the climb. |
+| `HIDE_ROUTE_ENDS` | empty | Set it to `1` to leave the ground near each start and each end of a route off its map. |
 | `PHOTO_DIR` | `photos` | The folder for the photos. Docker Compose sets it. |
 | `BACKUP_DIR` | `backups` | The folder for the copies of the database and of the photos. Docker Compose sets it. |
 | `BACKUP_PATH` | `./backups` | Docker Compose only: the folder on the PC that holds the copies. |

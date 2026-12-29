@@ -52,6 +52,8 @@ class Settings:
     default_pack_lb: float = 45.0
     # The folder with the terrain files. The import works out the climb from them.
     terrain_dir: str = "terrain"
+    # Leave the ground near each start and each end of a route off its map.
+    hide_route_ends: bool = False
     # The folder for the copies of the database.
     backup_dir: str = "backups"
     # The folder for the photos of the rucks.
@@ -181,6 +183,7 @@ def load_settings() -> Settings:
         ruck_workout_types=workout_types or defaults.ruck_workout_types,
         default_pack_lb=default_pack_lb,
         terrain_dir=env.get("TERRAIN_DIR", "").strip() or defaults.terrain_dir,
+        hide_route_ends=env.get("HIDE_ROUTE_ENDS", "").strip() == "1",
         backup_dir=env.get("BACKUP_DIR", "").strip() or defaults.backup_dir,
         photo_dir=env.get("PHOTO_DIR", "").strip() or defaults.photo_dir,
         today_override=date.fromisoformat(today_text) if today_text else None,

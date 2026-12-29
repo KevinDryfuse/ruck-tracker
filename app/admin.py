@@ -22,6 +22,7 @@ from app.forms import (
     parse_gear_form,
     parse_ruck_form,
 )
+from app.config import Settings
 from app.models import SOURCE_MANUAL, Gear, Photo, Ruck
 from app.pages import render
 from app.sketch import preview_sketch
@@ -35,7 +36,7 @@ router = APIRouter(
 SEE_OTHER = 303
 
 # A ruck typed in at the desk has no route.
-NO_ROUTE = {"has_route": False, "sketch": None, "share_route": False}
+NO_ROUTE = {"has_route": False, "sketch": None, "share_route": False, "ends_hidden": False}
 
 UPLOAD_TOO_LARGE = "That upload is too large. Send fewer photos at a time."
 PICK_AGAIN = "Pick the photos again. The app did not keep them."
@@ -78,14 +79,16 @@ def show_form(
     )
 
 
-def route_part(session: Session, ruck: Ruck, terrain_dir: str, share: bool | None = None) -> dict:
+def route_part(session: Session, ruck: Ruck, settings: Settings, share: bool | None = None) -> dict:
     """What the form needs to show the route of a ruck. `share` is the box as ticked, when the form came back."""
     if ruck.route is None:
         return NO_ROUTE
     return {
         "has_route": True,
-        "sketch": preview_sketch(session, ruck, terrain_dir),
+        "sketch": preview_sketch(session, ruck, settings),
         "share_route": ruck.route.shared if share is None else share,
+        # True when the maps leave off the ground near each start and each end.
+        "ends_hidden": settings.hide_route_ends,
     }
 
 
@@ -234,7 +237,7 @@ def edit_ruck(request: Request, ruck_id: int, refused: str = "") -> HTMLResponse
             raise HTTPException(status_code=404)
         shown = list(ruck.photos)
         pairs = gear.pairs_to_pick(session, keep_id=ruck.shoes_id)
-        route = route_part(session, ruck, state.settings.terrain_dir)
+        route = route_part(session, ruck, state.settings)
     return show_form(
         request,
         form_for(ruck, state.settings.tz),
@@ -267,7 +270,7 @@ async def update_ruck(request: Request, ruck_id: int):
                 ruck=ruck,
                 pairs=pairs,
                 shown=list(ruck.photos),
-                route=route_part(session, ruck, state.settings.terrain_dir, share=bool(typed.get("share_route"))),
+                route=route_part(session, ruck, state.settings, share=bool(typed.get("share_route"))),
                 typed=typed,
                 photo_problem=problem,
                 status_code=422,

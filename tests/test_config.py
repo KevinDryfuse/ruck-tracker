@@ -205,6 +205,16 @@ def test_the_instagram_link_keeps_its_words_when_none_are_set(monkeypatch):
     assert load_settings().instagram_name == "a midnight hike"
 
 
+def test_the_maps_show_the_whole_route_unless_the_setting_is_on(monkeypatch):
+    assert load_settings().hide_route_ends is False
+
+    monkeypatch.setenv("HIDE_ROUTE_ENDS", " 1 ")
+    assert load_settings().hide_route_ends is True
+
+    monkeypatch.setenv("HIDE_ROUTE_ENDS", "0")
+    assert load_settings().hide_route_ends is False
+
+
 def test_a_bad_instagram_handle_stops_the_app(monkeypatch):
     monkeypatch.setenv("INSTAGRAM_HANDLE", "two words")
 

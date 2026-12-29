@@ -1,7 +1,7 @@
 {# The map of a route. `sketch` comes from app.sketch. The desk and the page of a ruck draw the same map. #}
 <figure class="route">
     <svg class="route-map" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {{ sketch.width }} {{ sketch.height }}" role="img" aria-labelledby="route-title">
-        <title id="route-title">A map of the route. North is up. The ground near the start and the end is left off.</title>
+        <title id="route-title">A map of the route. North is up.{% if sketch.ends_hidden %} The ground near the start and the end is left off.{% endif %}</title>
         {% for contour in sketch.contours %}
         <path class="contour{% if contour.major %} contour-major{% endif %}" d="{{ contour.path }}"/>
         {% endfor %}
@@ -23,8 +23,10 @@
         <text class="key-text" x="100%" y="14" text-anchor="end">north is up</text>
     </svg>
 
+    {% if sketch.ends_hidden or sketch.interval_ft %}
     <figcaption>
-        The map leaves off the ground near the start and the end.
+        {% if sketch.ends_hidden %}The map leaves off the ground near the start and the end.{% endif %}
         {% if sketch.interval_ft %}Each line is {{ sketch.interval_ft }} feet of height.{% endif %}
     </figcaption>
+    {% endif %}
 </figure>

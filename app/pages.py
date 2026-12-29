@@ -130,7 +130,7 @@ def ruck_page(request: Request, ruck_id: int) -> HTMLResponse:
         shown = list(ruck.photos)
         shoes = gear.get_gear(session, ruck.shoes_id) if ruck.shoes_id is not None else None
         # The map of the route. None unless the desk shared it.
-        sketch = shared_sketch(session, ruck.id, state.settings.terrain_dir)
+        sketch = shared_sketch(session, ruck.id, state.settings)
 
     return render(
         request,

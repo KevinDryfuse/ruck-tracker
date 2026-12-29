@@ -113,6 +113,35 @@ def test_no_map_for_fewer_than_two_points():
     assert build_sketch(east_route(0), [circle_at(START)], NO_TERRAIN) is None
 
 
+# ---------- The whole route ----------
+
+
+def test_the_map_shows_the_whole_route_when_it_hides_nothing():
+    route = east_route()
+
+    sketch = build_sketch(route, None, NO_TERRAIN)
+
+    assert sketch.ends_hidden is False
+    (line,) = sketch.lines
+    spots = spots_of(line)
+    edge = WIDTH * MARGIN / (1 + 2 * MARGIN)
+    assert spots[0] == pytest.approx((edge, sketch.height / 2), abs=0.2)
+    assert spots[-1] == pytest.approx((WIDTH - edge, sketch.height / 2), abs=0.2)
+    # The line is all 4000 metres of the route, so half a mile is a short bar.
+    assert (sketch.scale_percent, sketch.scale_label) == (pytest.approx(16.22, abs=0.01), "1/2 mile")
+
+
+def test_the_whole_route_needs_no_circles_and_ignores_them():
+    route = east_route()
+
+    assert build_sketch(route, None, NO_TERRAIN) != build_sketch(route, both_ends(route), NO_TERRAIN)
+    assert build_sketch(route, None, NO_TERRAIN) is not None
+
+
+def test_no_map_for_a_route_that_is_too_short():
+    assert build_sketch(east_route(100), None, NO_TERRAIN) is None
+
+
 # ---------- The drawing ----------
 
 
@@ -121,6 +150,7 @@ def test_the_route_is_one_line_inside_the_frame():
 
     sketch = build_sketch(route, both_ends(route), NO_TERRAIN)
 
+    assert sketch.ends_hidden is True
     assert sketch.width == WIDTH
     # A route with no height of its own gets the widest frame.
     assert sketch.height == WIDTH * LEAST_SHAPE
