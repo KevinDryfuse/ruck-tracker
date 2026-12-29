@@ -89,6 +89,17 @@ You need a domain on Cloudflare. These steps use `ruck.example.com`.
 
 The Access application comes before the route. The desk is then never on the internet without its guard. Until step 6, the app also refuses each `/admin` request that comes through Cloudflare.
 
+## Move it to another machine
+
+The app runs on a PC for now. It moves to the Synology NAS later. Each folder in `docker-compose.yml` is a relative path, so the move is a copy.
+
+1. Stop the app on the old machine: `docker compose down`. Two machines with the same tunnel token both take visitors.
+2. Copy the folder to the new machine. Include `data`, `photos`, `terrain`, `secrets` and `.env`. Git tracks none of them.
+3. Set `BACKUP_PATH` in `.env` to a folder on the new machine. Send that folder off the machine with a sync tool.
+4. Start the app on the new machine: `docker compose up -d --build`.
+
+Cloudflare needs no change. The token says which tunnel it is, and the tunnel still sends visitors to `http://web:8200`.
+
 ## Take workouts from Apple Health
 
 The import is at `/ingest/apple-health`. It is off until `INGEST_TOKEN` has a value.
@@ -430,3 +441,4 @@ The pace marker shows where an even pace stands when the day starts. A morning w
 - [x] A link to the Instagram page
 - [x] Sign-in for the edit pages, with Cloudflare Access
 - [x] The tunnel and the public address
+- [ ] Move the app to the Synology NAS
