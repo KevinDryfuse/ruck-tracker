@@ -79,6 +79,9 @@ def create_app(
         "instagram_url": settings.instagram_url,
         "instagram_name": settings.instagram_name,
         "demo": settings.demo,
+        # Who made the tiles of the real map under a route.
+        "map_credit": settings.map_credit,
+        "map_credit_url": settings.map_credit_url,
     }
     templates.env.globals["asset_version"] = asset_version()
 

@@ -12,6 +12,7 @@ from app.sketch import (
     MIN_PART_M,
     WIDTH,
     build_sketch,
+    frame_for,
     chains,
     crossing,
     scale_bar,
@@ -20,6 +21,7 @@ from app.sketch import (
     trace,
     visible_parts,
 )
+from app.tiles import world_px
 from tests.test_places import EAST, walk
 from tests.test_terrain import write_tile
 
@@ -138,8 +140,44 @@ def test_the_whole_route_needs_no_circles_and_ignores_them():
     assert build_sketch(route, None, NO_TERRAIN) is not None
 
 
+def test_a_whole_route_of_100_metres_has_a_map():
+    sketch = build_sketch(east_route(100), None, NO_TERRAIN)
+
+    # The map shows 500 metres of ground at the least, so the line is one fifth of its width.
+    first, last = spots_of(sketch.lines[0])[0], spots_of(sketch.lines[0])[-1]
+    assert last[0] - first[0] == pytest.approx(WIDTH / 5, abs=1)
+
+
 def test_no_map_for_a_route_that_is_too_short():
-    assert build_sketch(east_route(100), None, NO_TERRAIN) is None
+    assert build_sketch(walk(START, EAST, 15, step=5), None, NO_TERRAIN) is None
+
+
+def test_the_sketch_keeps_its_ground_out_of_its_text():
+    sketch = build_sketch(east_route(), None, NO_TERRAIN)
+
+    north, west, south, east = sketch.ground
+    assert south < START[0] < north
+    assert west < START[1] < east
+    assert "37." not in repr(sketch)
+
+
+# ---------- The real map ----------
+
+
+@pytest.mark.parametrize("metres", [300, 4000, 12000])
+def test_the_line_and_the_real_map_agree_on_each_position(metres):
+    # The line uses flat ground. The tiles use the Mercator map of the world. On one map the two are the same.
+    route = [*walk(START, 0.6, metres), *walk(move(*START, 0.6, metres), 2.2, metres)[1:]]
+    frame = frame_for(visible_parts(route, (), 0))
+    sketch = build_sketch(route, None, NO_TERRAIN)
+    north, west, south, east = sketch.ground
+    left, top = world_px(north, west, 15)
+    right, bottom = world_px(south, east, 15)
+
+    for lat, lon, *_ in route[::10]:
+        x, y = world_px(lat, lon, 15)
+        on_the_picture = ((x - left) / (right - left) * WIDTH, (y - top) / (bottom - top) * sketch.height)
+        assert frame.spot(lat, lon) == pytest.approx(on_the_picture, abs=1.0)
 
 
 # ---------- The drawing ----------

@@ -1,10 +1,12 @@
 """The map of a route on the desk and on the page of a ruck."""
 
+import re
 from datetime import date
 
 import pytest
 from sqlalchemy import delete, select
 
+from app import tiles
 from app.config import EDIT_AUTH_ACCESS
 from app.models import HiddenPlace, Route
 from app.places import EDGE_MARGIN_M, all_places, circles_of, depth_m
@@ -13,16 +15,27 @@ from tests.test_health import WORKOUT
 from tests.test_ingest import TOKEN, send
 from tests.test_places import EAST, HOME, walk
 from tests.test_terrain import write_tile
+from tests.test_tiles import tile_bytes
 
 MAP = 'class="route-map"'
 BOX = 'name="share_route" value="1"'
 EDIT = "/admin/rucks/1/edit"
+TILE_URL = "https://tiles.example/{z}/{x}/{y}.png"
+# The address of the picture of the real map, in a page.
+MAP_PICTURE = re.compile(r'<image class="route-base" href="(/maps/[0-9a-f]{32}\.webp)"')
+
+
+@pytest.fixture(autouse=True)
+def forget_failures():
+    tiles.FAILED_AT.clear()
+    yield
+    tiles.FAILED_AT.clear()
 PAGE = "/rucks/1"
 
 
-def hike(metres: float = 4000.0, **changes) -> dict:
+def hike(metres: float = 4000.0, step: float = 20.0, **changes) -> dict:
     """A workout from the phone. Its route goes east from the test home."""
-    route = [{"latitude": lat, "longitude": lon, "altitude": 0} for lat, lon, _, _ in walk(HOME, EAST, metres)]
+    route = [{"latitude": lat, "longitude": lon, "altitude": 0} for lat, lon, _, _ in walk(HOME, EAST, metres, step)]
     return {**WORKOUT, "route": route, **changes}
 
 
@@ -261,13 +274,105 @@ def test_the_import_makes_the_circles_in_each_case(open_app, open_client):
 
 def test_a_short_route_has_no_map(open_app, client_for):
     client = client_for(open_app)
-    send(client, hike(100))
+    send(client, hike(15, step=5))
 
     form = client.get(EDIT).text
 
     assert "This route is too short for a map." in form
     assert MAP not in form
     assert BOX not in form
+
+
+# ---------- The real map ----------
+
+
+@pytest.fixture
+def map_client(make_app, client_for, monkeypatch):
+    """A visitor at the desk of an app with a tile server. The server of the test gives grey tiles."""
+    monkeypatch.setattr(tiles, "fetch_tile", lambda address: tile_bytes((120, 120, 120)))
+    client = client_for(make_app(ingest_token=TOKEN, map_tile_url=TILE_URL))
+    assert send(client, hike()).json()["added"] == 1
+    return client
+
+
+def test_the_page_puts_the_route_on_the_real_map(app, map_client):
+    write_tile(app.state.settings.terrain_dir)
+    share(map_client)
+
+    page = map_client.get(PAGE).text
+
+    assert MAP_PICTURE.search(page)
+    assert page.count('<polyline class="route-line"') == 1
+    # The real map takes the place of the contour lines.
+    assert '<path class="contour' not in page
+    assert "feet of height" not in page
+    assert "Map: © OpenStreetMap contributors." in page
+
+
+def test_the_site_serves_the_picture_of_the_real_map(map_client):
+    share(map_client)
+    address = MAP_PICTURE.search(map_client.get(PAGE).text).group(1)
+
+    picture = map_client.get(address)
+
+    assert picture.status_code == 200
+    assert picture.headers["content-type"] == "image/webp"
+    assert picture.headers["cache-control"].startswith("private")
+
+
+def test_the_form_of_the_desk_shows_the_real_map(map_client):
+    assert MAP_PICTURE.search(map_client.get(EDIT).text)
+
+
+def test_the_page_with_the_real_map_holds_no_position(map_client):
+    share(map_client)
+
+    page = map_client.get(PAGE).text
+
+    assert MAP_PICTURE.search(page)
+    assert "37.51" not in page
+    assert "122.4" not in page
+
+
+def test_the_credit_links_to_openstreetmap_for_its_tiles(make_app, client_for, monkeypatch):
+    monkeypatch.setattr(tiles, "fetch_tile", lambda address: tile_bytes((120, 120, 120)))
+    client = client_for(make_app(ingest_token=TOKEN, map_tile_url=tiles.OSM_TILE_URL))
+    send(client, hike())
+    share(client)
+
+    page = client.get(PAGE).text
+
+    assert '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>' in page
+
+
+def test_the_page_keeps_the_contour_lines_when_the_tile_server_is_out_of_reach(make_app, client_for, monkeypatch):
+    def broken(address: str) -> bytes:
+        raise OSError("no network")
+
+    monkeypatch.setattr(tiles, "fetch_tile", broken)
+    app = make_app(ingest_token=TOKEN, map_tile_url=TILE_URL)
+    write_tile(app.state.settings.terrain_dir)
+    client = client_for(app)
+    send(client, hike())
+    share(client)
+
+    page = client.get(PAGE).text
+
+    assert MAP in page
+    assert "/maps/" not in page
+    assert '<path class="contour' in page
+    assert "OpenStreetMap" not in page
+
+
+def test_the_page_has_contour_lines_and_no_real_map_with_no_tile_server(open_client):
+    share(open_client)
+
+    assert "/maps/" not in open_client.get(PAGE).text
+
+
+@pytest.mark.parametrize("name", ["nope.webp", "a" * 32 + ".webp", "salt"])
+def test_no_picture_for_a_name_the_site_did_not_make(map_client, name):
+    assert map_client.get(f"/maps/{name}").status_code == 404
 
 
 def test_a_visitor_with_no_sign_in_cannot_share_a_route(make_app, client_for):

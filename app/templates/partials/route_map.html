@@ -2,9 +2,14 @@
 <figure class="route">
     <svg class="route-map" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {{ sketch.width }} {{ sketch.height }}" role="img" aria-labelledby="route-title">
         <title id="route-title">A map of the route. North is up.{% if sketch.ends_hidden %} The ground near the start and the end is left off.{% endif %}</title>
+        {% if sketch.base %}
+        {# The real map. The drawing lies on it, so both use the same box. #}
+        <image class="route-base" href="/maps/{{ sketch.base }}" x="0" y="0" width="{{ sketch.width }}" height="{{ sketch.height }}" preserveAspectRatio="none"/>
+        {% else %}
         {% for contour in sketch.contours %}
         <path class="contour{% if contour.major %} contour-major{% endif %}" d="{{ contour.path }}"/>
         {% endfor %}
+        {% endif %}
         {# A pale edge under the route keeps it clear of the contour lines. #}
         {% for line in sketch.lines %}
         <polyline class="route-edge" points="{{ line }}"/>
@@ -23,10 +28,14 @@
         <text class="key-text" x="100%" y="14" text-anchor="end">north is up</text>
     </svg>
 
-    {% if sketch.ends_hidden or sketch.interval_ft %}
+    {% if sketch.ends_hidden or sketch.base or sketch.interval_ft %}
     <figcaption>
         {% if sketch.ends_hidden %}The map leaves off the ground near the start and the end.{% endif %}
-        {% if sketch.interval_ft %}Each line is {{ sketch.interval_ft }} feet of height.{% endif %}
+        {% if sketch.base %}
+        Map: {% if site.map_credit_url %}<a href="{{ site.map_credit_url }}" target="_blank" rel="noopener">{{ site.map_credit }}</a>{% else %}{{ site.map_credit }}{% endif %}.
+        {% elif sketch.interval_ft %}
+        Each line is {{ sketch.interval_ft }} feet of height.
+        {% endif %}
     </figcaption>
     {% endif %}
 </figure>

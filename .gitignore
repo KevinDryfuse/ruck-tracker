@@ -27,6 +27,10 @@ backups/*
 terrain/*
 !terrain/.gitkeep
 
+# Map tiles stay on the host. The app gets them from the tile server.
+tiles/*
+!tiles/.gitkeep
+
 # Secrets stay on the host. Do not commit them.
 secrets/*
 !secrets/.gitkeep

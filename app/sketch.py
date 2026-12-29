@@ -1,7 +1,10 @@
 """The map of a route: the line of the ruck over the contour lines of the ground.
 
-The server draws the map as SVG. The page needs no map service and no script.
+The server draws the map as SVG. The page needs no script.
 The drawing holds no latitude and no longitude. It has its own numbers, from 0 to WIDTH.
+
+With a tile server in the settings, the line lies on a real map. app.tiles makes that picture.
+With no tile server, or when it is out of reach, the line lies on the contour lines alone.
 
 The map shows the whole route, unless the HIDE_ROUTE_ENDS setting is on. Then:
 - The map shows no point inside a hidden place. app.places has the circles.
@@ -13,7 +16,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -25,12 +28,15 @@ from app.health import unpack_route
 from app.models import Route, Ruck
 from app.places import EARTH_RADIUS_M, Circle, all_places, circles_of, distance_m, is_hidden
 from app.terrain import Terrain
+from app.tiles import Ground, base_map
 from app.units import meters_to_feet
 
 # The width of the drawing, in its own units.
 WIDTH = 1000
-# A part of the route shorter than this is a speck. Leave it off. Metres.
+# Between two hidden places, a part of the route shorter than this is a speck. Leave it off. Metres.
 MIN_PART_M = 150.0
+# A whole route shorter than this has nothing to show. Metres.
+MIN_ROUTE_M = 20.0
 # The map shows ground this wide at the least. Metres.
 MIN_SPAN_M = 500.0
 # Empty ground around the route, as a share of its size.
@@ -123,6 +129,10 @@ class Sketch:
     # The scale bar: its length as a percent of the width, and its label.
     scale_percent: float
     scale_label: str
+    # The ground that the map shows. It is for the real map. No page shows it.
+    ground: Ground = field(repr=False)
+    # The file name of the picture of the real map. None means the map has contour lines alone.
+    base: str | None = None
 
 
 @dataclass(frozen=True)
@@ -174,7 +184,7 @@ def ends_are_hidden(points: Sequence, circles: Sequence[Circle]) -> bool:
     return is_hidden(circles, first[0], first[1]) and is_hidden(circles, last[0], last[1])
 
 
-def visible_parts(points: Sequence, circles: Sequence[Circle]) -> list[list[Position]]:
+def visible_parts(points: Sequence, circles: Sequence[Circle], least_m: float = MIN_PART_M) -> list[list[Position]]:
     """Cut the route at each hidden place. Return each part that is long enough to draw."""
     parts: list[list[Position]] = []
     part: list[Position] = []
@@ -187,7 +197,7 @@ def visible_parts(points: Sequence, circles: Sequence[Circle]) -> list[list[Posi
             part.append((point[0], point[1]))
     if part:
         parts.append(part)
-    return [part for part in parts if len(part) >= 2 and length_m(part) >= MIN_PART_M]
+    return [part for part in parts if len(part) >= 2 and length_m(part) >= least_m]
 
 
 def frame_for(parts: Sequence[Sequence[Position]]) -> Frame:
@@ -435,7 +445,7 @@ def build_sketch(points: Sequence, circles: Sequence[Circle] | None, terrain_dir
     hide = circles is not None
     if len(points) < 2 or (hide and not ends_are_hidden(points, circles)):
         return None
-    parts = visible_parts(points, circles or ())
+    parts = visible_parts(points, circles, MIN_PART_M) if hide else visible_parts(points, (), MIN_ROUTE_M)
     if not parts:
         return None
 
@@ -455,6 +465,7 @@ def build_sketch(points: Sequence, circles: Sequence[Circle] | None, terrain_dir
         interval_ft=interval_ft,
         scale_percent=scale_percent,
         scale_label=scale_label,
+        ground=(*frame.position(0, 0), *frame.position(WIDTH, frame.height)),
     )
 
 
@@ -469,16 +480,24 @@ def circles_to_use(session: Session, settings: Settings) -> tuple[Circle, ...] |
     return circles_of(all_places(session)) if settings.hide_route_ends else None
 
 
+def on_a_real_map(sketch: Sketch | None, settings: Settings) -> Sketch | None:
+    """Put the real map under the route. Keep the contour lines alone when there is no real map."""
+    if sketch is None or not settings.map_tile_url:
+        return sketch
+    name = base_map(sketch.ground, settings.map_tile_url, Path(settings.tile_dir))
+    return replace(sketch, base=name) if name else sketch
+
+
 def shared_sketch(session: Session, ruck_id: int, settings: Settings) -> Sketch | None:
     """The map for the page of a ruck. None unless the desk shared the route."""
     packed = session.scalar(select(Route.points).where(Route.ruck_id == ruck_id, Route.shared.is_(True)))
     if packed is None:
         return None
-    return sketch_of(packed, circles_to_use(session, settings), settings.terrain_dir)
+    return on_a_real_map(sketch_of(packed, circles_to_use(session, settings), settings.terrain_dir), settings)
 
 
 def preview_sketch(session: Session, ruck: Ruck, settings: Settings) -> Sketch | None:
     """The map for the desk. It is the same map the page shows after the desk shares the route."""
     if ruck.route is None:
         return None
-    return sketch_of(ruck.route.points, circles_to_use(session, settings), settings.terrain_dir)
+    return on_a_real_map(sketch_of(ruck.route.points, circles_to_use(session, settings), settings.terrain_dir), settings)

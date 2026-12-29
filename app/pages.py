@@ -11,6 +11,7 @@ from app import gear, rucks, tally
 from app.goal import goal_status
 from app.photos import photo_path
 from app.sketch import shared_sketch
+from app.tiles import map_path
 from app.trail import build_trail
 
 router = APIRouter()
@@ -153,6 +154,20 @@ def gear_page(request: Request) -> HTMLResponse:
     with request.app.state.open_session() as session:
         shelf = gear.build_shelf(session)
     return render(request, "gear.html", {"here": "gear", "shelf": shelf, "kinds": gear.KIND_NAMES})
+
+
+@router.get("/maps/{file_name}")
+def map_file(request: Request, file_name: str) -> FileResponse:
+    """The picture of the real map under a route. Its name is long and random, like the name of a photo."""
+    path = map_path(Path(request.app.state.settings.tile_dir), file_name)
+    if path is None:
+        raise HTTPException(status_code=404)
+    # "private" keeps the picture out of shared caches.
+    return FileResponse(
+        path,
+        media_type="image/webp",
+        headers={"Cache-Control": "private, max-age=31536000, immutable"},
+    )
 
 
 @router.get("/photos/{file_name}")

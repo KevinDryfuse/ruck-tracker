@@ -12,7 +12,7 @@ It is live at https://ruck.americanbuttcouncil.org.
 - A countdown before the goal year starts.
 - The log: each ruck of a year, by month, with the miles for each month.
 - A page for each ruck: miles, pack weight, time, pace, climb, the log entry and the photos.
-- The map of a route on the page of its ruck, when the desk shares it. The map has the contour lines of the ground.
+- The map of a route on the page of its ruck, when the desk shares it. The route lies on a real map from OpenStreetMap.
 - The tally at `/tally`: three charts of the year and four records.
 - The gear at `/gear`: the miles on each pair of shoes, the pack weight, and the rest of the kit.
 - A link to the Instagram page in the footer of each page. Set `INSTAGRAM_HANDLE` to show it.
@@ -57,7 +57,7 @@ docker compose -f docker-compose.demo.yml up -d --build
 
 Open http://localhost:8210. Stop it with `docker compose -f docker-compose.demo.yml down`.
 
-Each made-up ruck has a made-up route. Each route is a loop from a state park in Kentucky. About one route in three has its map on the page of its ruck. The contour lines need the terrain file `N38W085`. See [The climb](#the-climb).
+Each made-up ruck has a made-up route. Each route is a loop from a state park in Kentucky. About one route in three has its map on the page of its ruck. The demo gets real map tiles too, so it needs the internet for a map.
 
 ## Put it on the internet
 
@@ -94,7 +94,7 @@ The Access application comes before the route. The desk is then never on the int
 The app runs on a PC for now. It moves to the Synology NAS later. Each folder in `docker-compose.yml` is a relative path, so the move is a copy.
 
 1. Stop the app on the old machine: `docker compose down`. Two machines with the same tunnel token both take visitors.
-2. Copy the folder to the new machine. Include `data`, `photos`, `terrain`, `secrets` and `.env`. Git tracks none of them.
+2. Copy the folder to the new machine. Include `data`, `photos`, `terrain`, `secrets` and `.env`. Git tracks none of them. The `tiles` folder can stay behind. The app gets the tiles again.
 3. Set `BACKUP_PATH` in `.env` to a folder on the new machine. Send that folder off the machine with a sync tool.
 4. Start the app on the new machine: `docker compose up -d --build`.
 
@@ -201,9 +201,26 @@ The files are the "skadi" tiles of the Terrain Tiles set on the AWS Open Data re
 
 Each ruck from the import has a route. The route is private. To show it, open the ruck at the desk, tick **Show this map on the page of the ruck**, and save. Clear the box to take the map off the page.
 
-The server draws the map as SVG: the line of the route over the contour lines of the ground. The contour lines come from the terrain files. The page uses no map service and no script. The page holds no latitude and no longitude, because the drawing has its own numbers.
+The server draws the map as SVG: the line of the route over a picture of the real map. The page uses no script. The page holds no latitude and no longitude, because the drawing has its own numbers.
 
 The map shows the whole route, from the start to the end. A reader who knows the area can see where the ruck starts. A route under 150 metres is too short for a map.
+
+### The real map
+
+The picture under the route comes from map tiles. A tile is a square picture of the map, 256 pixels wide. The app gets the tiles under a route from a tile server, joins them, and cuts out the piece that the map shows.
+
+- Docker Compose sets `MAP_TILE_URL` to `osm`. That is the tile server of OpenStreetMap.
+- The app gets the tiles when a person first opens the map. The first view takes a second or two.
+- The app keeps each tile and each picture in `tiles/`. It asks the server for a tile one time. Git does not track the folder.
+- The address of a picture has a long random name, like the address of a photo.
+- The picture takes a little of the paper colour of the site.
+- The page shows the credit under the map: © OpenStreetMap contributors.
+
+The tile server of OpenStreetMap is free and has rules: https://operations.osmfoundation.org/policies/tiles/. The app follows them. It names itself in each request, it keeps what it gets, and it gets no tile ahead of time. Do not add a step that gets tiles for maps that nobody opened.
+
+To use a different tile server, set `MAP_TILE_URL` to its https address with `{z}`, `{x}` and `{y}`. Set `MAP_CREDIT` to the credit that the server asks for.
+
+With no tile server, the line lies on the contour lines of the ground. The contour lines come from the terrain files. The map also uses them when the tile server is out of reach. It tries the server again after 5 minutes.
 
 ### Hide the start and the end
 
@@ -289,7 +306,7 @@ The pages show the date of a ruck and not its start time.
 
 The import keeps the GPS route of a ruck in the database. A route is private until the desk shares it. A shared route is a map on the page of its ruck. The map shows the whole route, from the start to the end. A setting can leave the ground near each start and each end off each map. See [The map of a route](#the-map-of-a-route). Deleting a ruck deletes its route.
 
-The app sends a route to no service. The climb comes from terrain files on the disk.
+The app sends a route to no service. The climb comes from terrain files on the disk. For the real map, the app asks the tile server for the tiles under a route. The tile server sees which tiles and the internet address of this machine. It does not see the route.
 
 The app does not store heart rate. The import ignores each value it does not need.
 
@@ -318,6 +335,9 @@ Each setting is an environment variable. Copy `.env.example` to `.env` to change
 | `DEFAULT_PACK_LB` | `45` | The pack weight of a ruck from the import, in pounds. `0` leaves it empty. |
 | `TERRAIN_DIR` | `terrain` | The folder with the terrain files for the climb. |
 | `HIDE_ROUTE_ENDS` | empty | Set it to `1` to leave the ground near each start and each end of a route off its map. |
+| `MAP_TILE_URL` | empty | The tile server for the real map under a route: `osm`, or an https address with `{z}`, `{x}` and `{y}`. Docker Compose sets it to `osm`. Empty means contour lines. |
+| `MAP_CREDIT` | `© OpenStreetMap contributors` | Who made the map tiles. The page shows it under each real map. |
+| `TILE_DIR` | `tiles` | The folder for the map tiles and the map pictures. |
 | `PHOTO_DIR` | `photos` | The folder for the photos. Docker Compose sets it. |
 | `BACKUP_DIR` | `backups` | The folder for the copies of the database and of the photos. Docker Compose sets it. |
 | `BACKUP_PATH` | `./backups` | Docker Compose only: the folder on the PC that holds the copies. |
@@ -339,6 +359,7 @@ app/
   terrain.py     The height of the ground, and the climb of a route over it.
   places.py      Hidden places: the circles that no map draws inside.
   sketch.py      The map of a route: its line and the contour lines of the ground.
+  tiles.py       The real map under a route: gets map tiles and joins them into one picture.
   photos.py      Photos: read a picture, remove its hidden details, write the two files.
   backup.py      Copies of the database and of the photos.
   config.py      Settings from the environment.

@@ -840,6 +840,15 @@ h1 {
     stroke-width: 8;
 }
 
+/* On a real map the pale edge is see-through, so the roads under it stay clear. */
+.route-base ~ .route-edge {
+    stroke-opacity: 0.85;
+}
+
+.route figcaption a {
+    color: inherit;
+}
+
 .route-line {
     stroke: var(--blaze);
     stroke-width: 3.5;

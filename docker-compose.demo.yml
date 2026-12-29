@@ -18,7 +18,11 @@ services:
       RUCK_TODAY: "2027-06-15"
       EDIT_AUTH: local
       TERRAIN_DIR: /app/terrain
+      TILE_DIR: /app/tiles
+      MAP_TILE_URL: osm
     volumes:
+      # The map tiles under the routes. The demo and the real app share them.
+      - ./tiles:/app/tiles
       # The terrain files for the contour lines of the maps. The app only reads them.
       - ./terrain:/app/terrain:ro
     command:

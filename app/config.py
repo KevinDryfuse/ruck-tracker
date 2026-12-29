@@ -8,6 +8,8 @@ from dataclasses import dataclass, field
 from datetime import date
 from zoneinfo import ZoneInfo
 
+from app.tiles import OSM_CREDIT, OSM_CREDIT_URL, OSM_TILE_URL
+
 # The edit pages ask Cloudflare Access who the visitor is.
 EDIT_AUTH_ACCESS = "access"
 # The edit pages trust the PC. Use this only while the port is closed to the network.
@@ -54,6 +56,12 @@ class Settings:
     terrain_dir: str = "terrain"
     # Leave the ground near each start and each end of a route off its map.
     hide_route_ends: bool = False
+    # The address of the map tiles under a route, with {z}, {x} and {y}. Empty means contour lines and no real map.
+    map_tile_url: str = ""
+    # Who made the map tiles. The page shows it under each real map.
+    map_credit: str = OSM_CREDIT
+    # The folder for the map tiles and for the map pictures made from them.
+    tile_dir: str = "tiles"
     # The folder for the copies of the database.
     backup_dir: str = "backups"
     # The folder for the photos of the rucks.
@@ -73,6 +81,11 @@ class Settings:
         if not self.instagram_handle:
             return ""
         return f"https://www.instagram.com/{self.instagram_handle}/"
+
+    @property
+    def map_credit_url(self) -> str:
+        """Where the credit under a real map links to. Empty for tiles that are not from OpenStreetMap."""
+        return OSM_CREDIT_URL if self.map_tile_url == OSM_TILE_URL else ""
 
     @property
     def access_issuer(self) -> str:
@@ -140,6 +153,24 @@ def read_instagram_handle(text: str) -> str:
     return handle
 
 
+def read_tile_url(text: str) -> str:
+    """Tidy the address of the map tiles. Accept "osm" for the tiles of OpenStreetMap."""
+    url = text.strip()
+    if not url:
+        return ""
+    if url.lower() == "osm":
+        return OSM_TILE_URL
+
+    problem = f'MAP_TILE_URL must be "osm" or an https address with {{z}}, {{x}} and {{y}}, not "{text}"'
+    if not url.startswith("https://") or not all(part in url for part in ("{z}", "{x}", "{y}")):
+        raise ValueError(problem)
+    try:
+        url.format(z=0, x=0, y=0)
+    except (KeyError, IndexError, ValueError) as error:
+        raise ValueError(problem) from error
+    return url
+
+
 def read_emails(text: str) -> frozenset[str]:
     """Read a list of emails with a comma between them."""
     return read_words(text)
@@ -184,6 +215,9 @@ def load_settings() -> Settings:
         default_pack_lb=default_pack_lb,
         terrain_dir=env.get("TERRAIN_DIR", "").strip() or defaults.terrain_dir,
         hide_route_ends=env.get("HIDE_ROUTE_ENDS", "").strip() == "1",
+        map_tile_url=read_tile_url(env.get("MAP_TILE_URL", "")),
+        map_credit=env.get("MAP_CREDIT", "").strip() or defaults.map_credit,
+        tile_dir=env.get("TILE_DIR", "").strip() or defaults.tile_dir,
         backup_dir=env.get("BACKUP_DIR", "").strip() or defaults.backup_dir,
         photo_dir=env.get("PHOTO_DIR", "").strip() or defaults.photo_dir,
         today_override=date.fromisoformat(today_text) if today_text else None,

@@ -215,6 +215,52 @@ def test_the_maps_show_the_whole_route_unless_the_setting_is_on(monkeypatch):
     assert load_settings().hide_route_ends is False
 
 
+def test_the_app_has_no_tile_server_until_one_is_set(monkeypatch):
+    settings = load_settings()
+
+    assert settings.map_tile_url == ""
+    assert settings.map_credit == "© OpenStreetMap contributors"
+    assert settings.map_credit_url == ""
+
+
+def test_osm_means_the_tiles_of_openstreetmap(monkeypatch):
+    monkeypatch.setenv("MAP_TILE_URL", " OSM ")
+
+    settings = load_settings()
+
+    assert settings.map_tile_url == "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+    assert settings.map_credit_url == "https://www.openstreetmap.org/copyright"
+
+
+def test_a_different_tile_server_has_its_own_credit_and_no_link(monkeypatch):
+    monkeypatch.setenv("MAP_TILE_URL", "https://tiles.example/{z}/{x}/{y}.png")
+    monkeypatch.setenv("MAP_CREDIT", " Example Maps ")
+    monkeypatch.setenv("TILE_DIR", " /srv/tiles ")
+
+    settings = load_settings()
+
+    assert settings.map_tile_url == "https://tiles.example/{z}/{x}/{y}.png"
+    assert settings.map_credit == "Example Maps"
+    assert settings.map_credit_url == ""
+    assert settings.tile_dir == "/srv/tiles"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "http://tiles.example/{z}/{x}/{y}.png",
+        "https://tiles.example/{z}/{x}.png",
+        "https://tiles.example/{z}/{x}/{y}/{style}.png",
+        "tiles.example",
+    ],
+)
+def test_a_bad_tile_address_stops_the_app(monkeypatch, text):
+    monkeypatch.setenv("MAP_TILE_URL", text)
+
+    with pytest.raises(ValueError, match="MAP_TILE_URL"):
+        load_settings()
+
+
 def test_a_bad_instagram_handle_stops_the_app(monkeypatch):
     monkeypatch.setenv("INSTAGRAM_HANDLE", "two words")
 

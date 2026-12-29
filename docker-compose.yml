@@ -10,6 +10,9 @@ services:
       TERRAIN_DIR: /app/terrain
       BACKUP_DIR: /app/backups
       PHOTO_DIR: /app/photos
+      TILE_DIR: /app/tiles
+      # The real map under a route. "osm" means the tiles of OpenStreetMap. A value in .env replaces it.
+      MAP_TILE_URL: ${MAP_TILE_URL:-osm}
       # The Instagram page in the footer. A value in .env replaces it.
       INSTAGRAM_HANDLE: ${INSTAGRAM_HANDLE:-amidnighthike}
     # Only this PC can reach the port. The tunnel is the way in from outside.
@@ -21,6 +24,8 @@ services:
       - ./photos:/app/photos
       # The terrain files for the climb. The app only reads them.
       - ./terrain:/app/terrain:ro
+      # The map tiles and the map pictures made from them. The app can get them again.
+      - ./tiles:/app/tiles
       # The copies of the database and of the photos. Set BACKUP_PATH in .env to keep them on another disk.
       - ${BACKUP_PATH:-./backups}:/app/backups
     healthcheck:
