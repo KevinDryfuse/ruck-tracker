@@ -12,6 +12,7 @@ It is live at https://ruck.americanbuttcouncil.org.
 - A countdown before the goal year starts.
 - The log: each ruck of a year, by month, with the miles for each month.
 - A page for each ruck: miles, pack weight, time, pace, climb, the log entry and the photos.
+- The tally at `/tally`: three charts of the year and four records.
 - The desk at `/admin`: add a ruck by hand, change it, delete it, and add photos to it.
 - The import: the phone posts workouts from Apple Health, and each hike becomes a ruck.
 - The climb of a ruck from the import, worked out from terrain files.
@@ -297,6 +298,7 @@ app/
   config.py      Settings from the environment.
   goal.py        The maths for the yearly goal. No database, no clock.
   trail.py       Positions for the trail drawing on the Trailhead page.
+  tally.py       Numbers and positions for the charts on the tally page.
   rucks.py       Questions the pages ask about rucks.
   models.py      Database tables.
   db.py          Database setup.
@@ -330,6 +332,26 @@ Copy the database before the app starts with a new migration:
 docker exec ruck-tracker python -m app.backup before-0003
 ```
 
+## The tally
+
+The tally page draws one year. It opens on the goal year. `/tally?year=2026` shows another year.
+
+- **Miles against the pace.** The total at the end of each day, as a line. The dashed line is an even pace to the goal.
+- **Week by week.** One bar for each week. The dashed line is the miles a week that hold an even pace. A week starts on Sunday. The first and last weeks of a year can be short.
+- **Days out.** One square for each day, in twelve small months. A darker square is a longer day: under 3 miles, 3 to 6, 6 to 9, 9 or more. A square links to the longest ruck of its day.
+- **Records.** The longest ruck, the biggest week, the longest streak of days, and the climb of each ruck added up.
+
+Only the goal year has a pace line. A year with no ruck has no charts.
+
+The server draws each chart as SVG. The page runs no JavaScript.
+
+- A position across is a percentage of the width, so one drawing fits a phone and a desktop. The text keeps its size.
+- Hold the pointer on a week or a day to read its numbers.
+- "The numbers" under each chart has the same numbers as a table.
+- `app/tally.py` holds the maths. It has no database and no clock.
+
+The four greens are one hue, from light to dark. They pass the checks for a reader who does not see red and green apart. Change them in the `--tally-` lines of `app/static/css/site.css`.
+
 ## How the pace works
 
 An even pace is the goal divided by the days in the year. For 1,500 miles in 2027 that is 4.11 miles a day.
@@ -347,6 +369,6 @@ The pace marker shows where an even pace stands when the day starts. A morning w
 - [x] Photos on a ruck page
 - [ ] Routes: private until a ruck is marked to share
 - [ ] Gear: miles on each pair of shoes, pack weight
-- [ ] Charts
+- [x] Charts: the tally page
 - [x] Sign-in for the edit pages, with Cloudflare Access
 - [x] The tunnel and the public address

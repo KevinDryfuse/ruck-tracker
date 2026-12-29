@@ -19,6 +19,14 @@ def fmt_percent(value: float) -> str:
     return f"{value:.2f}%"
 
 
+def fmt_signed_miles(value: float) -> str:
+    """Show 12.34 as "+12.3" and -4 as "−4.0". Zero has no sign."""
+    text = fmt_miles(abs(value))
+    if float(text.replace(",", "")) == 0:
+        return text
+    return f"+{text}" if value > 0 else f"−{text}"
+
+
 def fmt_weight(pounds: float) -> str:
     """Show 35.0 as "35" and 37.5 as "37.5"."""
     return f"{pounds:.1f}".removesuffix(".0")
@@ -34,6 +42,19 @@ def short_date(value: date) -> str:
 
 def month_year(value: date) -> str:
     return f"{value:%B} {value.year}"
+
+
+def month_name(value: date) -> str:
+    return f"{value:%B}"
+
+
+def month_short(value: date) -> str:
+    return f"{value:%b}"
+
+
+def day_month(value: date) -> str:
+    """Show a date as "Jun 12"."""
+    return f"{value:%b} {value.day}"
 
 
 def fmt_duration(seconds: int) -> str:
@@ -95,6 +116,10 @@ FILTERS = {
     "long_date": long_date,
     "short_date": short_date,
     "month_year": month_year,
+    "month_name": month_name,
+    "month_short": month_short,
+    "day_month": day_month,
+    "signed_miles": fmt_signed_miles,
     "duration": fmt_duration,
     "clock": fmt_clock,
     "paragraphs": paragraphs,

@@ -1,13 +1,17 @@
 from datetime import date
 
 from app.formatting import (
+    day_month,
     duration_for_form,
     excerpt,
     fmt_clock,
     fmt_duration,
     fmt_pace,
+    fmt_signed_miles,
     fmt_weight,
     long_date,
+    month_name,
+    month_short,
     month_year,
     paragraphs,
     short_date,
@@ -21,6 +25,18 @@ def test_dates():
     assert long_date(day) == "Friday, January 1, 2027"
     assert short_date(day) == "Fri, Jan 1"
     assert month_year(day) == "January 2027"
+    assert month_name(day) == "January"
+    assert month_short(day) == "Jan"
+    assert day_month(day) == "Jan 1"
+
+
+def test_signed_miles_show_ahead_and_behind():
+    assert fmt_signed_miles(12.34) == "+12.3"
+    assert fmt_signed_miles(1234.5) == "+1,234.5"
+    # A real minus sign, not a hyphen.
+    assert fmt_signed_miles(-4) == "\u22124.0"
+    assert fmt_signed_miles(0.04) == "0.0"
+    assert fmt_signed_miles(-0.04) == "0.0"
 
 
 def test_duration():

@@ -16,6 +16,13 @@
     --sun: #e9b872;
     --rule: rgba(90, 61, 43, 0.28);
 
+    /* The charts: one green, from a short day to a long day. */
+    --tally-1: #79b98a;
+    --tally-2: #44905c;
+    --tally-3: #196537;
+    --tally-4: #103d20;
+    --tally-none: rgba(90, 61, 43, 0.1);
+
     --font-sign: "Barlow Condensed", "Arial Narrow", sans-serif;
     --font-text: "Lora", Georgia, serif;
     --font-num: "JetBrains Mono", Consolas, monospace;
@@ -1027,6 +1034,322 @@ h1 {
     margin: 1rem 0 0;
 }
 
+/* ---------- The tally: charts ---------- */
+
+.chart {
+    margin-top: 2.8rem;
+}
+
+.chart h2 {
+    margin: 0;
+    color: var(--forest);
+    font-size: 1.6rem;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.chart-sub {
+    margin: 0.2rem 0 0.9rem;
+    color: var(--ink-soft);
+    font-size: 0.98rem;
+    font-style: italic;
+}
+
+.chart-card {
+    margin: 0;
+    padding: 1rem 1.2rem 0.9rem 0.5rem;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    background: var(--paper-card);
+    box-shadow: 0 1px 0 rgba(42, 37, 29, 0.05), 0 10px 18px -14px rgba(42, 37, 29, 0.45);
+}
+
+.chart-card-even {
+    padding-left: 1.2rem;
+}
+
+.chart-card .legend {
+    margin-top: 0.7rem;
+}
+
+/* The miles sit in their own drawing on the left. The plot takes the rest of the width. */
+.chart-row {
+    display: flex;
+}
+
+.chart-axis {
+    display: block;
+    flex: none;
+}
+
+.chart-plot {
+    display: block;
+    flex: 1;
+    min-width: 0;
+}
+
+.chart-tick {
+    fill: var(--ink-soft);
+    font-family: var(--font-num);
+    font-size: 11.5px;
+}
+
+.chart-month {
+    fill: var(--ink-soft);
+    font-family: var(--font-sign);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+}
+
+.mo-short {
+    display: none;
+}
+
+.chart-grid {
+    stroke: rgba(90, 61, 43, 0.14);
+    stroke-width: 1;
+}
+
+.chart-base {
+    stroke: rgba(90, 61, 43, 0.5);
+}
+
+.chart-notch {
+    stroke: rgba(90, 61, 43, 0.35);
+    stroke-width: 1;
+}
+
+/* A number on the plot. The pale edge keeps it clear of a line behind it. */
+.chart-value {
+    fill: var(--ink);
+    stroke: var(--paper-card);
+    stroke-linejoin: round;
+    stroke-width: 4px;
+    paint-order: stroke;
+    font-family: var(--font-num);
+    font-size: 13px;
+    font-weight: 600;
+    pointer-events: none;
+}
+
+.pace-line {
+    stroke: var(--ink-soft);
+    stroke-dasharray: 6 4;
+    stroke-width: 1.5;
+    pointer-events: none;
+}
+
+/* The line keeps its width when its drawing stretches. */
+.burn-line {
+    fill: none;
+    stroke: var(--tally-3);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+}
+
+.burn-area {
+    fill: var(--tally-3);
+    fill-opacity: 0.1;
+}
+
+.end-dot {
+    fill: var(--tally-3);
+    stroke: var(--paper-card);
+    stroke-width: 2;
+}
+
+/* A week under the pointer shows a line and a dot. The numbers come from its title. */
+.stop-area {
+    fill: transparent;
+}
+
+.cross {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.stop:hover .cross {
+    opacity: 1;
+}
+
+.cross-line {
+    stroke: var(--ink-soft);
+    stroke-width: 1;
+}
+
+.cross-dot {
+    fill: var(--paper-card);
+    stroke: var(--tally-3);
+    stroke-width: 2;
+}
+
+.week-bar {
+    fill: var(--tally-3);
+}
+
+.week:hover .week-bar {
+    fill: var(--tally-2);
+}
+
+/* Keys for the legends under the charts. */
+.key-line {
+    width: 1.4rem;
+    border-top: 2px solid var(--tally-3);
+}
+
+.key-dash {
+    width: 1.4rem;
+    border-top: 1.5px dashed var(--ink-soft);
+}
+
+.key-bar {
+    width: 0.55rem;
+    height: 0.85rem;
+    border-radius: 3px 3px 0 0;
+    background: var(--tally-3);
+}
+
+.key-day {
+    width: 0.8rem;
+    height: 0.8rem;
+    border-radius: 2px;
+}
+
+/* The calendar: twelve small months. */
+.cal {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 1.1rem 1.4rem;
+}
+
+.cal-name {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin: 0 0 0.25rem;
+    color: var(--bark);
+    font-family: var(--font-sign);
+    font-size: 0.95rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.cal-name .num {
+    color: var(--ink-soft);
+    font-size: 0.75rem;
+    font-weight: 400;
+    letter-spacing: 0;
+}
+
+.cal-grid {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+/* These colour a square in the calendar and a key in its legend. */
+.lvl-0 {
+    background: var(--tally-none);
+    fill: var(--tally-none);
+}
+
+.lvl-1 {
+    background: var(--tally-1);
+    fill: var(--tally-1);
+}
+
+.lvl-2 {
+    background: var(--tally-2);
+    fill: var(--tally-2);
+}
+
+.lvl-3 {
+    background: var(--tally-3);
+    fill: var(--tally-3);
+}
+
+.lvl-4 {
+    background: var(--tally-4);
+    fill: var(--tally-4);
+}
+
+.cal-ahead {
+    fill: rgba(90, 61, 43, 0.3);
+}
+
+.cal-grid a:hover .cal-day,
+.cal-grid a:focus-visible .cal-day {
+    stroke: var(--ink);
+    stroke-width: 1;
+}
+
+/* The same numbers as a table, for a reader who does not use the drawing. */
+.numbers {
+    margin-top: 0.7rem;
+}
+
+.numbers summary {
+    color: var(--bark);
+    cursor: pointer;
+    font-family: var(--font-sign);
+    font-size: 0.95rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.numbers-scroll {
+    margin-top: 0.6rem;
+    overflow-x: auto;
+}
+
+.numbers table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.95rem;
+}
+
+.numbers th,
+.numbers td {
+    padding: 0.3rem 0.6rem;
+    border-bottom: 1px solid var(--rule);
+    text-align: left;
+    white-space: nowrap;
+}
+
+.numbers thead th {
+    color: var(--bark);
+    font-family: var(--font-sign);
+    font-size: 0.85rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.numbers tbody th {
+    font-weight: 400;
+}
+
+.numbers .n {
+    text-align: right;
+}
+
+.numbers td.n {
+    font-family: var(--font-num);
+    font-size: 0.88rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.numbers-note {
+    margin: 0.6rem 0 0;
+    color: var(--ink-soft);
+    font-size: 0.92rem;
+    font-style: italic;
+}
+
 /* ---------- Phones ---------- */
 
 @media (max-width: 40rem) {
@@ -1079,5 +1402,42 @@ h1 {
 
     .desk-date {
         grid-column: 1 / -1;
+    }
+
+    .chart h2 {
+        font-size: 1.4rem;
+    }
+
+    .chart-card {
+        padding: 0.8rem 0.7rem 0.7rem 0.1rem;
+    }
+
+    .chart-card-even {
+        padding-left: 0.7rem;
+    }
+
+    .mo-long {
+        display: none;
+    }
+
+    .mo-short {
+        display: inline;
+    }
+
+    .cal {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.9rem 1rem;
+    }
+
+    /* Six columns fit a phone with less air and with headings on two lines. */
+    .numbers th,
+    .numbers td {
+        padding: 0.3rem 0.3rem;
+    }
+
+    .numbers thead th {
+        letter-spacing: 0.08em;
+        vertical-align: bottom;
+        white-space: normal;
     }
 }

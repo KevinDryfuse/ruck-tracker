@@ -1,0 +1,318 @@
+{% extends "base.html" %}
+
+{% block title %}The tally, {{ year }} · {{ site.title }}{% endblock %}
+
+{# The miles up the left side. It has its own drawing, so the plot can stretch. #}
+{% macro axis(ticks) %}
+<svg class="chart-axis" xmlns="http://www.w3.org/2000/svg" width="46" height="{{ plot.chart_height }}" aria-hidden="true">
+    {% for tick in ticks %}
+    <text class="chart-tick" x="40" y="{{ (tick.y + 4)|round(1) }}" text-anchor="end">{{ tick.label }}</text>
+    {% endfor %}
+</svg>
+{% endmacro %}
+
+{% macro grid(ticks) %}
+{% for tick in ticks %}
+<line class="chart-grid{% if loop.first %} chart-base{% endif %}" x1="0" x2="100%" y1="{{ tick.y }}" y2="{{ tick.y }}"/>
+{% endfor %}
+{% endmacro %}
+
+{# A phone shows one letter for each month. A wide page shows three. #}
+{% macro month_axis(months) %}
+{% for mark in months %}
+<line class="chart-notch" x1="{{ mark.x|percent }}" x2="{{ mark.x|percent }}" y1="{{ plot.baseline }}" y2="{{ plot.baseline + 5 }}"/>
+<text class="chart-month mo-long" x="{{ mark.label_x|percent }}" y="{{ plot.baseline + 20 }}" text-anchor="middle">{{ mark.first_day|month_short|upper }}</text>
+<text class="chart-month mo-short" x="{{ mark.label_x|percent }}" y="{{ plot.baseline + 20 }}" text-anchor="middle">{{ (mark.first_day|month_short)[0] }}</text>
+{% endfor %}
+{% endmacro %}
+
+{% block content %}
+<section class="log-head">
+    <p class="hand">by the numbers</p>
+    <h1>The {{ year }} tally</h1>
+    {% if tally %}
+    <p class="log-total">
+        <span class="num">{{ tally.rucks }}</span> {{ "ruck" if tally.rucks == 1 else "rucks" }}
+        <span class="dot" aria-hidden="true">·</span>
+        <span class="num">{{ tally.miles|miles }}</span> miles
+    </p>
+    {% endif %}
+
+    {% if years|length > 1 %}
+    <nav class="years" aria-label="Years">
+        {% for other in years %}
+        <a href="/tally?year={{ other }}"{% if other == year %} aria-current="page"{% endif %}>{{ other }}</a>
+        {% endfor %}
+    </nav>
+    {% endif %}
+</section>
+
+{% if tally %}
+{% set burn = tally.burn %}
+{% set weeks = tally.weeks %}
+{% set records = tally.records %}
+{% set has_goal = burn.pace_y is not none %}
+
+<dl class="tiles">
+    <div class="tile">
+        <dt>Longest ruck</dt>
+        <dd>
+            <span class="value">{{ records.longest.miles|miles }}</span> <span class="unit">mi</span>
+            <span class="note"><a href="/rucks/{{ records.longest.ruck_id }}">{{ records.longest.day|day_month }}</a></span>
+        </dd>
+    </div>
+
+    <div class="tile">
+        <dt>Biggest week</dt>
+        <dd>
+            {% if records.best_week %}
+            <span class="value">{{ records.best_week.miles|miles }}</span> <span class="unit">mi</span>
+            <span class="note">week of {{ records.best_week.first_day|day_month }}</span>
+            {% else %}
+            <span class="value value-word">none yet</span>
+            {% endif %}
+        </dd>
+    </div>
+
+    <div class="tile">
+        <dt>Longest streak</dt>
+        <dd>
+            <span class="value">{{ records.streak }}</span> <span class="unit">{{ "day" if records.streak == 1 else "days" }}</span>
+            <span class="note">{% if records.streak_open %}still going{% else %}ended {{ records.streak_end|day_month }}{% endif %}</span>
+        </dd>
+    </div>
+
+    <div class="tile">
+        <dt>Climb</dt>
+        <dd>
+            {% if records.climb_ft is not none %}
+            <span class="value">{{ records.climb_ft|whole }}</span> <span class="unit">ft</span>
+            <span class="note">each ruck, added up</span>
+            {% else %}
+            <span class="value value-word">none yet</span>
+            {% endif %}
+        </dd>
+    </div>
+</dl>
+
+<section class="chart" aria-labelledby="burn-heading">
+    <h2 id="burn-heading">{% if has_goal %}Miles against the pace{% else %}Miles through the year{% endif %}</h2>
+    <p class="chart-sub">The total since January 1.{% if has_goal %} The dashed line is an even pace to {{ goal_miles|whole }} miles.{% endif %}</p>
+
+    <figure class="chart-card">
+        <div class="chart-row">
+            {{ axis(burn.ticks) }}
+            <svg class="chart-plot" xmlns="http://www.w3.org/2000/svg" width="100%" height="{{ plot.chart_height }}" role="img" aria-labelledby="burn-title">
+                <title id="burn-title">{{ burn.total|miles }} miles by {{ tally.last_day|day_month }}.{% if has_goal %} An even pace is {{ burn.pace_now|miles }} miles.{% endif %}</title>
+
+                {{ grid(burn.ticks) }}
+                {{ month_axis(tally.months) }}
+
+                {% if has_goal %}
+                <line class="pace-line" x1="0" y1="{{ plot.baseline }}" x2="100%" y2="{{ burn.pace_y }}"/>
+                {% endif %}
+
+                {# The line is drawn in days across and miles down. This drawing stretches it over the plot. #}
+                <svg x="0" y="{{ plot.top }}" width="100%" height="{{ plot.height }}" viewBox="0 0 {{ burn.days }} {{ burn.top }}" preserveAspectRatio="none" overflow="visible">
+                    <path class="burn-area" d="{{ burn.area }}"/>
+                    <path class="burn-line" d="{{ burn.line }}"/>
+                </svg>
+
+                <circle class="end-dot" cx="{{ burn.end_x|percent }}" cy="{{ burn.end_y }}" r="5"/>
+                <svg x="{{ burn.end_x|percent }}" y="{{ burn.end_y }}" width="1" height="1" overflow="visible">
+                    <text class="chart-value" x="{{ -10 if burn.label_left else 10 }}" y="{{ 20 if burn.label_below else -10 }}" text-anchor="{{ "end" if burn.label_left else "start" }}">{{ burn.total|miles }} mi</text>
+                </svg>
+
+                {% for stop in burn.stops %}
+                <g class="stop">
+                    <title>{{ stop.text }}</title>
+                    <rect class="stop-area" x="{{ stop.x|percent }}" y="{{ plot.top }}" width="{{ stop.width|percent }}" height="{{ plot.height }}"/>
+                    <line class="cross cross-line" x1="{{ stop.mark_x|percent }}" x2="{{ stop.mark_x|percent }}" y1="{{ plot.top }}" y2="{{ plot.baseline }}"/>
+                    <circle class="cross cross-dot" cx="{{ stop.mark_x|percent }}" cy="{{ stop.mark_y }}" r="4"/>
+                </g>
+                {% endfor %}
+            </svg>
+        </div>
+
+        {% if has_goal %}
+        <figcaption class="legend">
+            <span class="legend-item"><span class="key key-line" aria-hidden="true"></span>miles walked</span>
+            <span class="legend-item"><span class="key key-dash" aria-hidden="true"></span>an even pace</span>
+        </figcaption>
+        {% endif %}
+    </figure>
+
+    <details class="numbers">
+        <summary>The numbers</summary>
+        <div class="numbers-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">Month</th>
+                        <th scope="col" class="n">Rucks</th>
+                        <th scope="col" class="n">Miles</th>
+                        <th scope="col" class="n">Total</th>
+                        {% if has_goal %}
+                        <th scope="col" class="n">Even pace</th>
+                        <th scope="col" class="n">Ahead by</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in burn.rows %}
+                    <tr>
+                        <th scope="row">{{ row.first_day|month_name }}</th>
+                        <td class="n">{{ row.rucks }}</td>
+                        <td class="n">{{ row.miles|miles }}</td>
+                        <td class="n">{{ row.total|miles }}</td>
+                        {% if has_goal %}
+                        <td class="n">{{ row.pace|miles }}</td>
+                        <td class="n">{{ row.ahead_by|signed_miles }}</td>
+                        {% endif %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </details>
+</section>
+
+<section class="chart" aria-labelledby="weeks-heading">
+    <h2 id="weeks-heading">Week by week</h2>
+    <p class="chart-sub">The miles of each week. A week starts on Sunday.</p>
+
+    <figure class="chart-card">
+        <div class="chart-row">
+            {{ axis(weeks.ticks) }}
+            <svg class="chart-plot" xmlns="http://www.w3.org/2000/svg" width="100%" height="{{ plot.chart_height }}" role="img" aria-labelledby="weeks-title">
+                <title id="weeks-title">{% if weeks.best %}The biggest week is {{ weeks.best.miles|miles }} miles, the week of {{ weeks.best.first_day|day_month }}.{% else %}No miles in a week yet.{% endif %}{% if has_goal %} An even pace is {{ weeks.pace|miles }} miles a week.{% endif %}</title>
+
+                {{ grid(weeks.ticks) }}
+                {{ month_axis(tally.months) }}
+
+                {# This drawing cuts each bar off at the baseline. #}
+                <svg x="0" y="{{ plot.top }}" width="100%" height="{{ plot.height }}">
+                    {% for week in weeks.started %}
+                    <g class="week">
+                        <title>{{ week.text }}</title>
+                        <rect class="stop-area" x="{{ week.slot_x|percent }}" y="0" width="{{ week.slot_width|percent }}" height="{{ plot.height }}"/>
+                        {% if week.miles > 0 %}
+                        <rect class="week-bar" x="{{ week.x|percent }}" y="{{ week.y }}" width="{{ week.width|percent }}" height="{{ week.height }}" rx="4"/>
+                        {% endif %}
+                    </g>
+                    {% endfor %}
+                </svg>
+
+                {% if has_goal %}
+                <line class="pace-line" x1="0" x2="100%" y1="{{ weeks.pace_y }}" y2="{{ weeks.pace_y }}"/>
+                {% endif %}
+
+                {% if weeks.best %}
+                <text class="chart-value" x="{{ weeks.best.middle|percent }}" y="{{ (plot.top + weeks.best.y - 7)|round(1) }}" text-anchor="middle">{{ weeks.best.miles|miles }}</text>
+                {% endif %}
+            </svg>
+        </div>
+
+        {% if has_goal %}
+        <figcaption class="legend">
+            <span class="legend-item"><span class="key key-bar" aria-hidden="true"></span>miles in a week</span>
+            <span class="legend-item"><span class="key key-dash" aria-hidden="true"></span>{{ weeks.pace|miles }} a week holds an even pace</span>
+        </figcaption>
+        {% endif %}
+    </figure>
+
+    <details class="numbers">
+        <summary>The numbers</summary>
+        <div class="numbers-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">Week of</th>
+                        <th scope="col" class="n">Rucks</th>
+                        <th scope="col" class="n">Miles</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for week in weeks.started %}
+                    <tr>
+                        <th scope="row">{{ week.first_day|day_month }}</th>
+                        <td class="n">{{ week.rucks }}</td>
+                        <td class="n">{{ week.miles|miles }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </details>
+</section>
+
+<section class="chart" aria-labelledby="days-heading">
+    <h2 id="days-heading">Days out</h2>
+    <p class="chart-sub">One square for each day. A darker square is a longer day. Pick a square to open its page.</p>
+
+    <figure class="chart-card chart-card-even">
+        <div class="cal">
+            {% for month in tally.calendar %}
+            <div class="cal-month">
+                <p class="cal-name">
+                    <span>{{ month.first_day|month_short }}</span>
+                    {% if month.days_out %}<span class="num">{{ month.miles|miles }}</span>{% endif %}
+                </p>
+                <svg class="cal-grid" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {{ plot.month_width }} {{ plot.month_height }}" role="group" aria-label="{{ month.first_day|month_year }}">
+                    {% for cell in month.cells %}
+                    {% if cell.ruck_id is not none %}
+                    <a href="/rucks/{{ cell.ruck_id }}"><title>{{ cell.text }}</title><rect class="cal-day lvl-{{ cell.level }}" x="{{ cell.x }}" y="{{ cell.y }}" width="{{ plot.cell }}" height="{{ plot.cell }}" rx="1.5"/></a>
+                    {% elif cell.ahead %}
+                    <circle class="cal-ahead" cx="{{ cell.x + plot.cell / 2 }}" cy="{{ cell.y + plot.cell / 2 }}" r="1"/>
+                    {% else %}
+                    <rect class="cal-day lvl-0" x="{{ cell.x }}" y="{{ cell.y }}" width="{{ plot.cell }}" height="{{ plot.cell }}" rx="1.5"/>
+                    {% endif %}
+                    {% endfor %}
+                </svg>
+            </div>
+            {% endfor %}
+        </div>
+
+        <figcaption class="legend">
+            <span class="legend-item"><span class="key key-day lvl-0" aria-hidden="true"></span>no ruck</span>
+            {% for name in tally.level_names %}
+            <span class="legend-item"><span class="key key-day lvl-{{ loop.index }}" aria-hidden="true"></span>{{ name }}</span>
+            {% endfor %}
+        </figcaption>
+    </figure>
+
+    <details class="numbers">
+        <summary>The numbers</summary>
+        <div class="numbers-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">Month</th>
+                        <th scope="col" class="n">Days out</th>
+                        <th scope="col" class="n">Miles</th>
+                        <th scope="col" class="n">Longest day</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for month in tally.calendar if month.first_day <= tally.last_day %}
+                    <tr>
+                        <th scope="row">{{ month.first_day|month_name }}</th>
+                        <td class="n">{{ month.days_out }}</td>
+                        <td class="n">{{ month.miles|miles }}</td>
+                        <td class="n">{% if month.longest_day is not none %}{{ month.longest_day|miles }}{% else %}&ndash;{% endif %}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p class="numbers-note"><a href="/rucks?year={{ year }}">The log</a> has each day.</p>
+    </details>
+</section>
+
+{% else %}
+<div class="sheet">
+    <p class="sheet-hand">No miles yet.</p>
+    <p>The first ruck of {{ year }} starts the tally.</p>
+</div>
+{% endif %}
+{% endblock %}

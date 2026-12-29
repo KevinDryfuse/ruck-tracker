@@ -7,12 +7,23 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse
 
-from app import rucks
+from app import rucks, tally
 from app.goal import goal_status
 from app.photos import photo_path
 from app.trail import build_trail
 
 router = APIRouter()
+
+# Sizes the tally page needs to draw its charts.
+TALLY_PLOT = {
+    "top": tally.PLOT_TOP,
+    "height": tally.PLOT_HEIGHT,
+    "baseline": tally.BASELINE,
+    "chart_height": tally.CHART_HEIGHT,
+    "cell": tally.CELL,
+    "month_width": tally.MONTH_WIDTH,
+    "month_height": tally.MONTH_HEIGHT,
+}
 
 
 def render(request: Request, template: str, context: dict, status_code: int = 200) -> HTMLResponse:
@@ -67,6 +78,40 @@ def log(request: Request, year: int | None = None) -> HTMLResponse:
             "months": months,
             "ruck_count": sum(len(month.rucks) for month in months),
             "year_miles": sum(month.miles for month in months),
+        },
+    )
+
+
+@router.get("/tally", response_class=HTMLResponse)
+def tally_page(request: Request, year: int | None = None) -> HTMLResponse:
+    state = request.app.state
+    settings = state.settings
+
+    if year is None:
+        year = settings.goal_year
+    if not 1900 <= year <= 2200:
+        raise HTTPException(status_code=404)
+
+    with state.open_session() as session:
+        # The goal year is in the list before its first ruck.
+        years = sorted({*rucks.years_with_rucks(session), settings.goal_year}, reverse=True)
+        outings = [
+            tally.Outing(ruck_id=ruck.id, day=ruck.local_date, miles=ruck.miles, climb_ft=ruck.climb_ft)
+            for ruck in rucks.rucks_in_year(session, year)
+        ]
+
+    # Only the goal year has a pace to draw.
+    target = settings.goal_miles if year == settings.goal_year else None
+    return render(
+        request,
+        "tally.html",
+        {
+            "here": "tally",
+            "year": year,
+            "years": years,
+            "tally": tally.build_tally(outings, year, state.local_today(), target),
+            "goal_miles": settings.goal_miles,
+            "plot": TALLY_PLOT,
         },
     )
 
