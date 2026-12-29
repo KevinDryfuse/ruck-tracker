@@ -92,6 +92,17 @@ You need a domain on Cloudflare. These steps use `ruck.example.com`.
 
 The Access application comes before the route. The desk is then never on the internet without its guard. Until step 6, the app also refuses each `/admin` request that comes through Cloudflare.
 
+## After a restart
+
+The two containers have `restart: unless-stopped`. Docker starts them again when Docker starts.
+
+- On a PC, Docker Desktop must start by itself. In its settings, on the General page, tick "Start Docker Desktop when you sign in to your computer".
+- Docker Desktop starts when a person signs in to Windows. After a restart of the PC, the site is down until that sign-in.
+- The phone sends the last two days on each run. A ruck from a short stop arrives on the next run.
+- The demo has no restart rule. Start it by hand.
+
+A restart of Docker Desktop on 2026-12-29 proved the first line: the app and the tunnel came back with no help. A restart of the PC is not yet tested.
+
 ## Move it to another machine
 
 The app runs on a PC for now. It moves to the Synology NAS later. Each folder in `docker-compose.yml` is a relative path, so the move is a copy.
