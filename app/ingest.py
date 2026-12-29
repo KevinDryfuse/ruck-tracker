@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.forms import MAX_MILES
+from app.gear import pair_for_day
 from app.health import BadPayload, BadWorkout, Workout, is_ruck_type, pack_route, parse_workout, read_workouts
 from app.models import OUTCOME_RUCK, OUTCOME_SKIPPED, SOURCE_APPLE_HEALTH, HealthWorkout, Route, Ruck
 from app.terrain import climb_over_terrain
@@ -158,6 +159,9 @@ def store_workout(session: Session, workout: Workout, settings: Settings, now: d
         return False
 
     climb, climb_note = find_climb(workout, settings.terrain_dir)
+    # The record of the workout is not complete yet. Do not let this query save it.
+    with session.no_autoflush:
+        worn = pair_for_day(session, workout.local_date)
     ruck = Ruck(
         source=SOURCE_APPLE_HEALTH,
         source_id=workout.source_id,
@@ -167,6 +171,7 @@ def store_workout(session: Session, workout: Workout, settings: Settings, now: d
         duration_s=workout.duration_s,
         elevation_gain_m=climb,
         pack_weight_lb=settings.assumed_pack_lb,
+        shoes_id=worn.id if worn else None,
     )
     if workout.route:
         ruck.route = make_route(workout)

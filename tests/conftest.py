@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from app.config import EDIT_AUTH_ACCESS, EDIT_AUTH_LOCAL, Settings
 from app.db import Base
 from app.main import create_app
-from app.models import Ruck
+from app.models import KIND_SHOES, Gear, Ruck
 from app.units import miles_to_meters
 
 
@@ -71,6 +71,31 @@ def add_ruck():
             return ruck.id
 
     return add
+
+
+@pytest.fixture
+def add_gear():
+    """Return a function that saves one item of gear. It returns the id of the item."""
+
+    def add(app, name: str = "Trail shoes", *, kind: str = KIND_SHOES, **columns) -> int:
+        with app.state.open_session() as session:
+            item = Gear(kind=kind, name=name, **columns)
+            session.add(item)
+            session.commit()
+            return item.id
+
+    return add
+
+
+@pytest.fixture
+def all_gear():
+    """Return a function that reads each saved item of gear, oldest first."""
+
+    def read(app) -> list[Gear]:
+        with app.state.open_session() as session:
+            return list(session.query(Gear).order_by(Gear.id))
+
+    return read
 
 
 @pytest.fixture

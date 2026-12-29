@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text, func
+from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text, false, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -14,6 +14,11 @@ from app.units import meters_to_feet, meters_to_miles
 
 SOURCE_MANUAL = "manual"
 SOURCE_APPLE_HEALTH = "apple-health"
+
+KIND_SHOES = "shoes"
+KIND_PACK = "pack"
+KIND_OTHER = "other"
+GEAR_KINDS = (KIND_SHOES, KIND_PACK, KIND_OTHER)
 
 # What the import did with a workout.
 OUTCOME_RUCK = "ruck"
@@ -34,6 +39,12 @@ class Ruck(Base):
     duration_s: Mapped[int | None] = mapped_column(Integer)
     elevation_gain_m: Mapped[float | None] = mapped_column(Float)
     pack_weight_lb: Mapped[float | None] = mapped_column(Float)
+
+    # The pair of shoes: the id of a row in the gear table. None when no pair is set.
+    # The database has no foreign key here. SQLite cannot drop a column that has one.
+    # It must rebuild the rucks table, and that rebuild deletes the photos and the route of each ruck.
+    # The desk clears this column when it deletes a pair.
+    shoes_id: Mapped[int | None] = mapped_column(Integer, index=True)
 
     title: Mapped[str | None] = mapped_column(String(200))
     log_entry: Mapped[str | None] = mapped_column(Text)
@@ -96,6 +107,37 @@ class Ruck(Base):
         if self.duration_s is not None:
             bits.append(fmt_duration(self.duration_s))
         return " · ".join(bits)
+
+
+class Gear(Base):
+    """A pair of shoes, a pack, or another item."""
+
+    __tablename__ = "gear"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # "shoes", "pack" or "other".
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    note: Mapped[str | None] = mapped_column(String(500))
+
+    # The first day of use. None counts from the first ruck in the log.
+    started_on: Mapped[date | None] = mapped_column(Date)
+    # The last day of use. None while the item is in use.
+    retired_on: Mapped[date | None] = mapped_column(Date)
+    # What the item weighs. None shows no weight.
+    weight_lb: Mapped[float | None] = mapped_column(Float)
+    # The miles on the item before its first ruck in the log.
+    start_miles: Mapped[float] = mapped_column(Float, nullable=False, default=0.0, server_default="0")
+    # Shoes only: the miles a pair is good for. None shows no meter.
+    life_miles: Mapped[float | None] = mapped_column(Float)
+    # Shoes only: a new ruck gets this pair. One pair at most.
+    worn_now: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
+
+    @property
+    def retired(self) -> bool:
+        return self.retired_on is not None
 
 
 class Route(Base):

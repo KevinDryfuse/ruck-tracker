@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}{{ "Edit gear" if item else "Add gear" }} · {{ site.title }}{% endblock %}
+
+{# The macro reads `form` from this page. #}
+{% from "admin/_field.html" import field with context %}
+
+{% block content %}
+<section class="desk">
+    <p class="hand">the desk</p>
+    <h1>{{ "Edit gear" if item else "Add gear" }}</h1>
+
+    {% if form.errors %}
+    <p class="form-problem" role="alert">Fix the marked fields, then save again.</p>
+    {% endif %}
+
+    <form class="form" method="post" novalidate>
+        <div class="field{% if form.errors.kind %} field-bad{% endif %}">
+            <label for="kind">Kind</label>
+            <select id="kind" name="kind"{% if form.errors.kind %} aria-invalid="true" aria-describedby="kind-help"{% endif %}>
+                {% for value, name in kinds.items() %}
+                <option value="{{ value }}"{% if form.values.kind == value %} selected{% endif %}>{{ name }}</option>
+                {% endfor %}
+            </select>
+            {% if form.errors.kind %}
+            <p class="field-error" id="kind-help">{{ form.errors.kind }}</p>
+            {% endif %}
+        </div>
+
+        {{ field("name", "Name", placeholder="Trail shoes, second pair", required=True) }}
+        {{ field("note", "Note", hint="Optional. One or two lines for the gear page.") }}
+
+        <div class="field-row">
+            {{ field("started_on", "First day", type="date") }}
+            {{ field("retired_on", "Last day", type="date", hint="Leave it empty while the item is in use.") }}
+        </div>
+
+        {{ field("weight_lb", "Weight, lb", inputmode="decimal", placeholder="30", hint="Optional. What the item weighs.") }}
+
+        <fieldset class="form-part">
+            <legend>Shoes only</legend>
+
+            <div class="field-row">
+                {{ field("start_miles", "Miles before the log", inputmode="decimal", placeholder="0", hint="The miles on the pair before its first ruck here.") }}
+                {{ field("life_miles", "Good for, miles", inputmode="decimal", placeholder="500", hint="Optional. The gear page shows how much is left.") }}
+            </div>
+
+            <label class="tick">
+                <input type="checkbox" name="worn_now" value="1"{% if form.values.worn_now %} checked{% endif %}>
+                This is the pair worn now. Each new ruck gets it.
+            </label>
+            <label class="tick">
+                <input type="checkbox" name="mark_rucks" value="1"{% if form.values.mark_rucks %} checked{% endif %}>
+                Put this pair on each ruck that has no pair, from the first day on.
+            </label>
+        </fieldset>
+
+        <div class="form-actions">
+            <button class="btn" type="submit">{{ "Save the changes" if item else "Save the gear" }}</button>
+            <a href="/admin/gear">Cancel</a>
+        </div>
+    </form>
+
+    {% if item %}
+    <details class="danger">
+        <summary>Delete this item</summary>
+        <form method="post" action="/admin/gear/{{ item.id }}/delete">
+            <p>This removes the item from the gear page. The rucks stay, and a ruck with this pair has no pair after it. You cannot undo it. To keep the miles, give the item a last day.</p>
+            <button class="btn btn-danger" type="submit">Delete it</button>
+        </form>
+    </details>
+    {% endif %}
+</section>
+{% endblock %}

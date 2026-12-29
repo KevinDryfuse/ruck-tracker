@@ -42,6 +42,10 @@
         {% endif %}
     </dl>
 
+    {% if shoes %}
+    <p class="ruck-kit">Shoes: <a href="/gear#gear-{{ shoes.id }}">{{ shoes.name }}</a></p>
+    {% endif %}
+
     {% if ruck.log_entry %}
     <div class="sheet entry">
         {% for block in ruck.log_entry|paragraphs %}

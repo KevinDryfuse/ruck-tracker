@@ -2,23 +2,8 @@
 
 {% block title %}{{ "Edit a ruck" if ruck else "Add a ruck" }} · {{ site.title }}{% endblock %}
 
-{# One field: a label, the input, a hint and the error for that input. #}
-{% macro field(name, label, type="text", hint=None, inputmode=None, placeholder=None, required=False) %}
-<div class="field{% if form.errors[name] %} field-bad{% endif %}">
-    <label for="{{ name }}">{{ label }}</label>
-    <input id="{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ form.values[name] }}"
-           {%- if inputmode %} inputmode="{{ inputmode }}"{% endif %}
-           {%- if placeholder %} placeholder="{{ placeholder }}"{% endif %}
-           {%- if required %} required{% endif %}
-           {%- if hint or form.errors[name] %} aria-describedby="{{ name }}-help"{% endif %}
-           {%- if form.errors[name] %} aria-invalid="true"{% endif %} autocomplete="off">
-    {% if form.errors[name] %}
-    <p class="field-error" id="{{ name }}-help">{{ form.errors[name] }}</p>
-    {% elif hint %}
-    <p class="field-hint" id="{{ name }}-help">{{ hint }}</p>
-    {% endif %}
-</div>
-{% endmacro %}
+{# The macro reads `form` from this page. #}
+{% from "admin/_field.html" import field with context %}
 
 {% block content %}
 <section class="desk">
@@ -44,6 +29,21 @@
             {{ field("pack_lb", "Pack weight, lb", inputmode="decimal", placeholder="45") }}
             {{ field("climb_ft", "Climb, ft", inputmode="decimal", placeholder="400") }}
         </div>
+
+        {% if pairs %}
+        <div class="field{% if form.errors.shoes %} field-bad{% endif %}">
+            <label for="shoes">Shoes</label>
+            <select id="shoes" name="shoes"{% if form.errors.shoes %} aria-invalid="true" aria-describedby="shoes-help"{% endif %}>
+                <option value="">No pair</option>
+                {% for pair in pairs %}
+                <option value="{{ pair.id }}"{% if form.values.shoes == pair.id|string %} selected{% endif %}>{{ pair.name }}{% if pair.retired %} (retired){% endif %}</option>
+                {% endfor %}
+            </select>
+            {% if form.errors.shoes %}
+            <p class="field-error" id="shoes-help">{{ form.errors.shoes }}</p>
+            {% endif %}
+        </div>
+        {% endif %}
 
         {{ field("title", "Title", placeholder="Night loop") }}
 

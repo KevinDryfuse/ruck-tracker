@@ -2,6 +2,7 @@ from datetime import date
 
 from app.formatting import (
     day_month,
+    day_month_year,
     duration_for_form,
     excerpt,
     fmt_clock,
@@ -28,6 +29,7 @@ def test_dates():
     assert month_name(day) == "January"
     assert month_short(day) == "Jan"
     assert day_month(day) == "Jan 1"
+    assert day_month_year(day) == "Jan 1, 2027"
 
 
 def test_signed_miles_show_ahead_and_behind():

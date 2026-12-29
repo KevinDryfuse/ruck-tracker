@@ -13,7 +13,8 @@ It is live at https://ruck.americanbuttcouncil.org.
 - The log: each ruck of a year, by month, with the miles for each month.
 - A page for each ruck: miles, pack weight, time, pace, climb, the log entry and the photos.
 - The tally at `/tally`: three charts of the year and four records.
-- The desk at `/admin`: add a ruck by hand, change it, delete it, and add photos to it.
+- The gear at `/gear`: the miles on each pair of shoes, the pack weight, and the rest of the kit.
+- The desk at `/admin`: add a ruck by hand, change it, delete it, and add photos to it. Add and change gear.
 - The import: the phone posts workouts from Apple Health, and each hike becomes a ruck.
 - The climb of a ruck from the import, worked out from terrain files.
 - Copies of the database and of the photos: the app makes them after each change to a ruck.
@@ -289,7 +290,7 @@ app/
   admin.py       The desk: the edit pages at /admin.
   auth.py        Who may use the desk.
   access.py      Checks the sign-in token from Cloudflare Access.
-  forms.py       Reads and checks the add-a-ruck form.
+  forms.py       Reads and checks the forms of the desk: a ruck, and an item of gear.
   ingest.py      The import: takes workouts from the phone and saves the rucks.
   health.py      Reads the JSON that the Health Auto Export app sends.
   terrain.py     The height of the ground, and the climb of a route over it.
@@ -300,11 +301,12 @@ app/
   trail.py       Positions for the trail drawing on the Trailhead page.
   tally.py       Numbers and positions for the charts on the tally page.
   rucks.py       Questions the pages ask about rucks.
+  gear.py        Questions the pages ask about gear, and the miles on each pair of shoes.
   models.py      Database tables.
   db.py          Database setup.
   units.py       Metres, miles, feet and durations.
   formatting.py  How numbers, dates and text look on the pages.
-  demo.py        Made-up rucks for the demo.
+  demo.py        Made-up rucks and gear for the demo.
   templates/     The pages.
   static/        The stylesheet and images.
 migrations/      Database changes, in order.
@@ -325,6 +327,8 @@ uv run alembic revision --autogenerate -m "Describe the change"
 ```
 
 Read the new file in `migrations/versions/` before you use it. A test checks that the migrations and the models agree.
+
+Do not let a migration rebuild the `rucks` table. Alembic's batch mode drops the old table, and SQLite then deletes the photos and the route of each ruck. A plain `op.add_column` is safe.
 
 Copy the database before the app starts with a new migration:
 
@@ -352,6 +356,21 @@ The server draws each chart as SVG. The page runs no JavaScript.
 
 The four greens are one hue, from light to dark. They pass the checks for a reader who does not see red and green apart. Change them in the `--tally-` lines of `app/static/css/site.css`.
 
+## The gear
+
+The gear page lists the shoes, the pack and the rest of the kit. Add and change gear at `/admin/gear`.
+
+- **Shoes.** Each ruck can have one pair. The miles on a pair are the miles before the log, plus the miles of its rucks.
+- **The pair worn now.** One pair has this mark. A new ruck gets that pair: from the import, and on the add-a-ruck form. Change the pair of one ruck on its form.
+- **Good for.** Give a pair the miles it is good for, and the page shows a meter and the miles left.
+- **A new pair, after the fact.** Tick "Put this pair on each ruck that has no pair" on the gear form. The app marks each ruck from the first day of the pair to its last day.
+- **Retire a pair.** Give it a last day. It keeps its miles and moves to the bottom of the page.
+- **Delete an item.** The rucks stay. A ruck with that pair has no pair after it.
+- **The pack.** Three numbers from the pack weight of each ruck: the weight now, the heaviest, and the ton-miles. One ton-mile is 2,000 pounds carried for one mile.
+- **Other items.** A pack or another item has a name, a note and a weight. The weight is for the reader. The app does not add the weights up.
+
+`app/gear.py` holds the questions and the maths.
+
 ## How the pace works
 
 An even pace is the goal divided by the days in the year. For 1,500 miles in 2027 that is 4.11 miles a day.
@@ -368,7 +387,7 @@ The pace marker shows where an even pace stands when the day starts. A morning w
 - [x] Copies of the database
 - [x] Photos on a ruck page
 - [ ] Routes: private until a ruck is marked to share
-- [ ] Gear: miles on each pair of shoes, pack weight
+- [x] Gear: miles on each pair of shoes, pack weight
 - [x] Charts: the tally page
 - [x] Sign-in for the edit pages, with Cloudflare Access
 - [x] The tunnel and the public address

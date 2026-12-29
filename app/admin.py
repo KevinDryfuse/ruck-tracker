@@ -9,10 +9,19 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, RedirectResponse
 from starlette.datastructures import FormData, UploadFile
 
-from app import photos, rucks
+from app import gear, photos, rucks
 from app.auth import refuse_cross_site_writes, require_editor
-from app.forms import RuckForm, blank_form, form_for, parse_ruck_form
-from app.models import SOURCE_MANUAL, Photo, Ruck
+from app.forms import (
+    GearForm,
+    RuckForm,
+    blank_form,
+    blank_gear_form,
+    form_for,
+    gear_form_for,
+    parse_gear_form,
+    parse_ruck_form,
+)
+from app.models import SOURCE_MANUAL, Gear, Photo, Ruck
 from app.pages import render
 
 # Each page here checks the visitor first. Sign-in guards one address: /admin.
@@ -32,6 +41,7 @@ def show_form(
     form: RuckForm,
     *,
     ruck: Ruck | None,
+    pairs: list[Gear] | None = None,
     shown: list[Photo] | None = None,
     typed: dict[str, str] | None = None,
     photo_problem: str | None = None,
@@ -45,6 +55,8 @@ def show_form(
             "here": "admin",
             "form": form,
             "ruck": ruck,
+            # The pairs of shoes the ruck can have.
+            "pairs": pairs or [],
             # The photos the ruck has now.
             "photos": shown or [],
             # The captions and removals as typed. They come back with a form that has a mistake.
@@ -152,11 +164,15 @@ def desk(request: Request) -> HTMLResponse:
 @router.get("/rucks/new", response_class=HTMLResponse)
 def new_ruck(request: Request) -> HTMLResponse:
     state = request.app.state
+    today = state.local_today()
     with state.open_session() as session:
         pack_lb = rucks.last_pack_weight(session)
+        pairs = gear.pairs_to_pick(session)
+        worn = gear.pair_for_day(session, today)
     if pack_lb is None:
         pack_lb = state.settings.assumed_pack_lb
-    return show_form(request, blank_form(state.local_today(), pack_lb), ruck=None)
+    form = blank_form(today, pack_lb, worn.id if worn else None)
+    return show_form(request, form, ruck=None, pairs=pairs)
 
 
 @router.post("/rucks/new", response_class=HTMLResponse)
@@ -164,10 +180,12 @@ async def create_ruck(request: Request):
     state = request.app.state
     raw = await read_upload(request)
     uploads = uploads_in(raw)
-    form = parse_ruck_form(text_fields(raw), state.settings.tz)
+    with state.open_session() as session:
+        pairs = gear.pairs_to_pick(session)
+    form = parse_ruck_form(text_fields(raw), state.settings.tz, {pair.id for pair in pairs})
     problem = photo_problem(form, uploads)
     if problem or not form.ok:
-        return show_form(request, form, ruck=None, photo_problem=problem, status_code=422)
+        return show_form(request, form, ruck=None, pairs=pairs, photo_problem=problem, status_code=422)
 
     folder = photo_folder(request)
     saved, refused = await run_in_threadpool(save_uploads, folder, uploads)
@@ -194,12 +212,14 @@ def edit_ruck(request: Request, ruck_id: int, refused: str = "") -> HTMLResponse
     with state.open_session() as session:
         ruck = rucks.get_ruck(session, ruck_id)
         shown = list(ruck.photos) if ruck is not None else []
+        pairs = gear.pairs_to_pick(session, keep_id=ruck.shoes_id) if ruck is not None else []
     if ruck is None:
         raise HTTPException(status_code=404)
     return show_form(
         request,
         form_for(ruck, state.settings.tz),
         ruck=ruck,
+        pairs=pairs,
         shown=shown,
         refused=min(int(refused), photos.MAX_FILES) if refused.isdigit() else 0,
     )
@@ -211,18 +231,20 @@ async def update_ruck(request: Request, ruck_id: int):
     raw = await read_upload(request)
     typed = text_fields(raw)
     uploads = uploads_in(raw)
-    form = parse_ruck_form(typed, state.settings.tz)
-    problem = photo_problem(form, uploads)
 
     with state.open_session() as session:
         ruck = rucks.get_ruck(session, ruck_id)
         if ruck is None:
             raise HTTPException(status_code=404)
+        pairs = gear.pairs_to_pick(session, keep_id=ruck.shoes_id)
+        form = parse_ruck_form(typed, state.settings.tz, {pair.id for pair in pairs})
+        problem = photo_problem(form, uploads)
         if problem or not form.ok:
             return show_form(
                 request,
                 form,
                 ruck=ruck,
+                pairs=pairs,
                 shown=list(ruck.photos),
                 typed=typed,
                 photo_problem=problem,
@@ -263,3 +285,114 @@ def delete_ruck(request: Request, ruck_id: int) -> RedirectResponse:
     photos.delete_photos(photo_folder(request), removed)
     copy_changes(request, removed)
     return RedirectResponse("/admin", status_code=SEE_OTHER)
+
+
+# ---------- Gear ----------
+
+
+def show_gear_form(request: Request, form: GearForm, *, item: Gear | None, status_code: int = 200) -> HTMLResponse:
+    return render(
+        request,
+        "admin/gear_form.html",
+        {"here": "admin", "form": form, "item": item, "kinds": gear.KIND_NAMES},
+        status_code=status_code,
+    )
+
+
+async def read_gear_form(request: Request) -> GearForm:
+    return parse_gear_form(text_fields(await request.form()))
+
+
+def save_gear(session, item: Gear, form: GearForm) -> int:
+    """Put the checked values on the item. Return how many rucks got the pair."""
+    form.data.apply_to(item)
+    session.add(item)
+    # The item needs its id before the app can mark a ruck with it.
+    session.flush()
+    if item.worn_now:
+        gear.wear_only(session, item)
+    marked = gear.put_on_bare_rucks(session, item) if form.data.mark_rucks else 0
+    session.commit()
+    return marked
+
+
+def after_gear_save(marked: int) -> RedirectResponse:
+    address = f"/admin/gear?marked={marked}" if marked else "/admin/gear"
+    return RedirectResponse(address, status_code=SEE_OTHER)
+
+
+@router.get("/gear", response_class=HTMLResponse)
+def gear_list(request: Request, marked: str = "") -> HTMLResponse:
+    with request.app.state.open_session() as session:
+        found = gear.all_gear(session)
+        wear = gear.wear_by_pair(session)
+    return render(
+        request,
+        "admin/gear_list.html",
+        {
+            "here": "admin",
+            "gear": found,
+            "wear": wear,
+            "kinds": gear.KIND_NAMES,
+            # How many rucks the last save gave a pair to.
+            "marked": int(marked) if marked.isdigit() else 0,
+        },
+    )
+
+
+@router.get("/gear/new", response_class=HTMLResponse)
+def new_gear(request: Request) -> HTMLResponse:
+    return show_gear_form(request, blank_gear_form(request.app.state.local_today()), item=None)
+
+
+@router.post("/gear/new", response_class=HTMLResponse)
+async def create_gear(request: Request):
+    form = await read_gear_form(request)
+    if not form.ok:
+        return show_gear_form(request, form, item=None, status_code=422)
+
+    with request.app.state.open_session() as session:
+        marked = save_gear(session, Gear(), form)
+
+    await run_in_threadpool(copy_changes, request)
+    return after_gear_save(marked)
+
+
+@router.get("/gear/{gear_id}/edit", response_class=HTMLResponse)
+def edit_gear(request: Request, gear_id: int) -> HTMLResponse:
+    with request.app.state.open_session() as session:
+        item = gear.get_gear(session, gear_id)
+    if item is None:
+        raise HTTPException(status_code=404)
+    return show_gear_form(request, gear_form_for(item), item=item)
+
+
+@router.post("/gear/{gear_id}/edit", response_class=HTMLResponse)
+async def update_gear(request: Request, gear_id: int):
+    form = await read_gear_form(request)
+
+    with request.app.state.open_session() as session:
+        item = gear.get_gear(session, gear_id)
+        if item is None:
+            raise HTTPException(status_code=404)
+        if not form.ok:
+            return show_gear_form(request, form, item=item, status_code=422)
+        marked = save_gear(session, item, form)
+
+    await run_in_threadpool(copy_changes, request)
+    return after_gear_save(marked)
+
+
+@router.post("/gear/{gear_id}/delete")
+def delete_gear(request: Request, gear_id: int) -> RedirectResponse:
+    with request.app.state.open_session() as session:
+        item = gear.get_gear(session, gear_id)
+        if item is None:
+            raise HTTPException(status_code=404)
+        # The rucks stay. They lose the pair.
+        gear.take_off_rucks(session, item.id)
+        session.delete(item)
+        session.commit()
+
+    copy_changes(request)
+    return RedirectResponse("/admin/gear", status_code=SEE_OTHER)

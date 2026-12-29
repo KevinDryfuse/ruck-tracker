@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}Gear · {{ site.title }}{% endblock %}
+
+{% block content %}
+<section class="desk">
+    <p class="hand">the desk</p>
+    <h1>Gear</h1>
+    <p class="desk-actions"><a class="btn" href="/admin/gear/new">Add gear</a> <a href="/admin">Back to the desk</a></p>
+
+    {% if marked %}
+    <p class="desk-done" role="status">The pair is now on {{ marked }} more {{ "ruck" if marked == 1 else "rucks" }}.</p>
+    {% endif %}
+
+    {% if gear %}
+    <ol class="desk-list">
+        {% for item in gear %}
+        <li>
+            <span class="desk-date">{{ kinds[item.kind] }}</span>
+            <span class="desk-title">{{ item.name }}{% if item.retired %} <span class="desk-note desk-flag">retired</span>{% elif item.worn_now %} <span class="desk-note desk-flag">worn now</span>{% endif %}</span>
+            <span class="desk-miles">{% if item.kind == "shoes" %}{{ (item.start_miles + wear[item.id].miles if item.id in wear else item.start_miles)|miles }} mi{% endif %}</span>
+            <a href="/admin/gear/{{ item.id }}/edit">Edit</a>
+        </li>
+        {% endfor %}
+    </ol>
+    {% else %}
+    <p class="desk-empty">No gear yet. Add the pair of shoes you wear now, and each new ruck counts on it.</p>
+    {% endif %}
+</section>
+{% endblock %}

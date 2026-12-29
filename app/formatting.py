@@ -57,6 +57,11 @@ def day_month(value: date) -> str:
     return f"{value:%b} {value.day}"
 
 
+def day_month_year(value: date) -> str:
+    """Show a date as "Jun 12, 2027"."""
+    return f"{value:%b} {value.day}, {value.year}"
+
+
 def fmt_duration(seconds: int) -> str:
     """Show 4980 seconds as "1 h 23 min"."""
     minutes = round(seconds / 60)
@@ -119,6 +124,7 @@ FILTERS = {
     "month_name": month_name,
     "month_short": month_short,
     "day_month": day_month,
+    "day_month_year": day_month_year,
     "signed_miles": fmt_signed_miles,
     "duration": fmt_duration,
     "clock": fmt_clock,

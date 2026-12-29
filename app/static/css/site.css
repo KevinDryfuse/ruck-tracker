@@ -902,6 +902,7 @@ h1 {
 }
 
 .field input,
+.field select,
 .field textarea {
     width: 100%;
     padding: 0.6rem 0.7rem;
@@ -918,6 +919,7 @@ h1 {
 }
 
 .field input:focus,
+.field select:focus,
 .field textarea:focus {
     border-color: var(--pine);
     outline: 2px solid var(--pine);
@@ -942,6 +944,7 @@ h1 {
 }
 
 .field-bad input,
+.field-bad select,
 .field-bad textarea {
     border-color: #8f2f12;
 }
@@ -1005,6 +1008,58 @@ h1 {
     accent-color: var(--ember);
 }
 
+/* A box to tick that is not a removal. */
+.tick {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.55rem;
+    margin-bottom: 0.7rem;
+    line-height: 1.4;
+}
+
+.tick input {
+    flex: none;
+    width: 1.15rem;
+    height: 1.15rem;
+    margin: 0.15rem 0 0;
+    accent-color: var(--pine);
+}
+
+/* A group of fields with its own heading. */
+.form-part {
+    min-width: 0;
+    margin: 0.4rem 0 1.3rem;
+    padding: 0.9rem 1rem 0.4rem;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+}
+
+.form-part legend {
+    padding: 0 0.4rem;
+    color: var(--bark);
+    font-family: var(--font-sign);
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+/* Two words that stay on one line. */
+.desk-flag {
+    white-space: nowrap;
+}
+
+.desk-actions {
+    display: flex;
+    align-items: center;
+    gap: 1.3rem;
+}
+
+.desk-done {
+    color: var(--pine);
+    font-weight: 600;
+}
+
 .form-actions {
     display: flex;
     align-items: center;
@@ -1021,6 +1076,158 @@ h1 {
 .danger summary {
     color: #8f2f12;
     cursor: pointer;
+}
+
+/* ---------- The gear ---------- */
+
+.ruck-kit {
+    margin: 1.1rem 0 0;
+    color: var(--ink-soft);
+    text-align: center;
+}
+
+.kit {
+    margin-top: 2.8rem;
+}
+
+.kit h2 {
+    margin: 0;
+    color: var(--forest);
+    font-size: 1.6rem;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.kit-sub {
+    margin: 0.2rem 0 0.9rem;
+    color: var(--ink-soft);
+    font-size: 0.98rem;
+    font-style: italic;
+}
+
+.kit .tiles {
+    margin-top: 0;
+}
+
+.tiles-three {
+    grid-template-columns: repeat(3, 1fr);
+}
+
+.kit-cards {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.9rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.tiles + .kit-cards {
+    margin-top: 0.9rem;
+}
+
+.kit-card {
+    padding: 1rem 1.1rem 0.9rem;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    background: var(--paper-card);
+    box-shadow: 0 1px 0 rgba(42, 37, 29, 0.05), 0 10px 18px -14px rgba(42, 37, 29, 0.45);
+    /* A link from a ruck stops with the card clear of the top of the window. */
+    scroll-margin-top: 1rem;
+}
+
+.kit-card:target {
+    border-color: var(--blaze);
+}
+
+.kit-retired {
+    background: transparent;
+    box-shadow: none;
+}
+
+.kit-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.4rem 1rem;
+}
+
+.kit-top h3 {
+    margin: 0;
+    color: var(--forest);
+    font-size: 1.2rem;
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+.kit-flag {
+    flex: none;
+    color: var(--ember);
+    font-family: var(--font-hand);
+    font-size: 1.45rem;
+    line-height: 1;
+}
+
+.kit-weight {
+    flex: none;
+    color: var(--ink-soft);
+    font-size: 0.95rem;
+}
+
+.kit-weight .num {
+    color: var(--ink);
+}
+
+.kit-miles {
+    margin: 0.35rem 0 0;
+}
+
+.kit-miles .value {
+    color: var(--forest);
+    font-family: var(--font-num);
+    font-size: 1.7rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+}
+
+/* How much of its life a pair has used. The line under it says the same in words. */
+.meter {
+    display: block;
+    margin-top: 0.45rem;
+}
+
+.meter-track {
+    fill: var(--tally-none);
+}
+
+.meter-fill {
+    fill: var(--tally-3);
+}
+
+.meter-over {
+    fill: var(--ember);
+}
+
+.kit-life,
+.kit-facts,
+.kit-note {
+    margin: 0.35rem 0 0;
+    font-size: 0.92rem;
+}
+
+.kit-life {
+    color: var(--ink);
+}
+
+.kit-facts {
+    color: var(--ink-soft);
+}
+
+.kit-note {
+    color: var(--ink-soft);
+    font-style: italic;
 }
 
 /* ---------- Error pages ---------- */
@@ -1404,8 +1611,21 @@ h1 {
         grid-column: 1 / -1;
     }
 
-    .chart h2 {
+    .chart h2,
+    .kit h2 {
         font-size: 1.4rem;
+    }
+
+    .kit-cards,
+    .tiles-three {
+        grid-template-columns: 1fr;
+    }
+
+    /* Four links fit one row of a phone with less air between them. */
+    .nav {
+        gap: 0.95rem;
+        font-size: 1rem;
+        letter-spacing: 0.1em;
     }
 
     .chart-card {

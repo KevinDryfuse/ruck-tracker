@@ -7,7 +7,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse
 
-from app import rucks, tally
+from app import gear, rucks, tally
 from app.goal import goal_status
 from app.photos import photo_path
 from app.trail import build_trail
@@ -127,12 +127,28 @@ def ruck_page(request: Request, ruck_id: int) -> HTMLResponse:
         number = rucks.page_number(session, ruck)
         before, after = rucks.neighbours(session, ruck)
         shown = list(ruck.photos)
+        shoes = gear.get_gear(session, ruck.shoes_id) if ruck.shoes_id is not None else None
 
     return render(
         request,
         "ruck.html",
-        {"here": "log", "ruck": ruck, "photos": shown, "page_number": number, "before": before, "after": after},
+        {
+            "here": "log",
+            "ruck": ruck,
+            "photos": shown,
+            "shoes": shoes,
+            "page_number": number,
+            "before": before,
+            "after": after,
+        },
     )
+
+
+@router.get("/gear", response_class=HTMLResponse)
+def gear_page(request: Request) -> HTMLResponse:
+    with request.app.state.open_session() as session:
+        shelf = gear.build_shelf(session)
+    return render(request, "gear.html", {"here": "gear", "shelf": shelf, "kinds": gear.KIND_NAMES})
 
 
 @router.get("/photos/{file_name}")

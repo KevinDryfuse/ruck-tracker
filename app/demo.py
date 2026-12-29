@@ -1,4 +1,4 @@
-"""Fill an empty database with made-up rucks. For the demo and for screenshots.
+"""Fill an empty database with made-up rucks and gear. For the demo and for screenshots.
 
 Run it with `python -m app.demo`. It does nothing to a database that has rucks in it.
 """
@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import load_settings
 from app.db import make_engine
-from app.models import SOURCE_MANUAL, Ruck
+from app.models import KIND_OTHER, KIND_PACK, KIND_SHOES, SOURCE_MANUAL, Gear, Ruck
 from app.units import feet_to_meters, miles_to_meters
 
 TITLES = [
@@ -48,11 +48,51 @@ ENTRIES = [
 SEED = 1500
 
 
+def seed_gear(session: Session, year: int, today: date) -> tuple[Gear, Gear | None, date]:
+    """Add made-up gear. Return the first pair, the second pair, and the first day of the second pair."""
+    swap = date(year, 3, 20)
+    first = Gear(
+        kind=KIND_SHOES,
+        name="Trail shoes, first pair",
+        note="Flat, wide and worn smooth.",
+        started_on=date(year - 1, 9, 1),
+        start_miles=180.0,
+        life_miles=600.0,
+        worn_now=today < swap,
+    )
+    second = None
+    if today >= swap:
+        first.retired_on = swap - timedelta(days=1)
+        second = Gear(
+            kind=KIND_SHOES,
+            name="Trail shoes, second pair",
+            note="The same shoe again. No reason to change it.",
+            started_on=swap,
+            life_miles=600.0,
+            worn_now=True,
+        )
+        session.add(second)
+    session.add_all(
+        [
+            first,
+            Gear(kind=KIND_PACK, name="The pack", note="Twenty litres, and no frame.", weight_lb=4.5),
+            Gear(kind=KIND_OTHER, name="Steel plate", note="Most of the weight.", weight_lb=30.0),
+            Gear(kind=KIND_OTHER, name="Headlamp", note="Most of these miles are in the dark."),
+        ]
+    )
+    # Each pair needs its id before a ruck can have it.
+    session.flush()
+    return first, second, swap
+
+
 def seed(session: Session, year: int, today: date, tz: ZoneInfo) -> int:
-    """Add made-up rucks from 1 January up to today. Return how many."""
+    """Add made-up rucks from 1 January up to today, and gear with them. Return how many rucks."""
     rng = random.Random(SEED)
     count = 0
     day = date(year, 1, 1)
+    if today < day:
+        return 0
+    first, second, swap = seed_gear(session, year, today)
 
     while day <= min(today, date(year, 12, 31)):
         # Rest about one day in five.
@@ -71,6 +111,7 @@ def seed(session: Session, year: int, today: date, tz: ZoneInfo) -> int:
                     duration_s=round(miles * minutes_a_mile * 60),
                     elevation_gain_m=feet_to_meters(rng.randrange(120, 900, 10)),
                     pack_weight_lb=rng.choice([35.0, 35.0, 40.0, 45.0]),
+                    shoes_id=second.id if second is not None and day >= swap else first.id,
                     title=rng.choice(TITLES),
                     log_entry=rng.choice(ENTRIES),
                     source=SOURCE_MANUAL,

@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% block title %}The gear · {{ site.title }}{% endblock %}
+{% block description %}The shoes, the pack and the rest of the kit, with the miles on each pair.{% endblock %}
+
+{# One pair of shoes: its miles, and how much of its life is left. #}
+{% macro pair_card(pair) %}
+<li class="kit-card{% if pair.gear.retired %} kit-retired{% endif %}" id="gear-{{ pair.gear.id }}">
+    <div class="kit-top">
+        <h3>{{ pair.gear.name }}</h3>
+        {% if pair.gear.worn_now and not pair.gear.retired %}
+        <span class="kit-flag">worn now</span>
+        {% endif %}
+    </div>
+    <p class="kit-miles"><span class="value">{{ pair.miles|miles }}</span> <span class="unit">mi</span></p>
+    {% if pair.life_share is not none and not pair.gear.retired %}
+    <svg class="meter" width="100%" height="10" aria-hidden="true">
+        <rect class="meter-track" width="100%" height="10" rx="5"/>
+        <rect class="meter-fill{% if pair.miles_left < 0 %} meter-over{% endif %}" width="{{ pair.life_share|percent }}" height="10" rx="5"/>
+    </svg>
+    <p class="kit-life">
+        {%- if pair.miles_left >= 0 -%}
+        {{ pair.miles_left|whole }} miles left of {{ pair.gear.life_miles|whole }}
+        {%- else -%}
+        {{ (-pair.miles_left)|whole }} miles past its {{ pair.gear.life_miles|whole }}
+        {%- endif -%}
+    </p>
+    {% endif %}
+    <p class="kit-facts">
+        {{- pair.wear.rucks }} {{ "ruck" if pair.wear.rucks == 1 else "rucks" }}
+        {%- if pair.gear.retired %}
+        {%- if pair.gear.started_on %} · {{ pair.gear.started_on|day_month_year }} to {{ pair.gear.retired_on|day_month_year }}{% else %} · retired {{ pair.gear.retired_on|day_month_year }}{% endif %}
+        {%- else %}
+        {%- if pair.gear.started_on %} · since {{ pair.gear.started_on|day_month_year }}{% endif %}
+        {%- if pair.wear.last_day %} · last out {{ pair.wear.last_day|day_month }}{% endif %}
+        {%- endif -%}
+    </p>
+    {% if pair.gear.note %}
+    <p class="kit-note">{{ pair.gear.note }}</p>
+    {% endif %}
+</li>
+{% endmacro %}
+
+{# A pack or another item: its name, its weight and a note. #}
+{% macro item_card(item) %}
+<li class="kit-card{% if item.retired %} kit-retired{% endif %}" id="gear-{{ item.id }}">
+    <div class="kit-top">
+        <h3>{{ item.name }}</h3>
+        {% if item.weight_lb is not none %}
+        <span class="kit-weight"><span class="num">{{ item.weight_lb|weight }}</span> lb</span>
+        {% endif %}
+    </div>
+    {% if item.retired or item.started_on %}
+    <p class="kit-facts">
+        {%- if item.retired and item.started_on %}{{ item.started_on|day_month_year }} to {{ item.retired_on|day_month_year }}
+        {%- elif item.retired %}retired {{ item.retired_on|day_month_year }}
+        {%- else %}since {{ item.started_on|day_month_year }}{% endif -%}
+    </p>
+    {% endif %}
+    {% if item.note %}
+    <p class="kit-note">{{ item.note }}</p>
+    {% endif %}
+</li>
+{% endmacro %}
+
+{% block content %}
+<section class="log-head">
+    <p class="hand">what comes along</p>
+    <h1>The gear</h1>
+</section>
+
+{% if shelf.empty %}
+<div class="sheet">
+    <p class="sheet-hand">No gear listed yet.</p>
+    <p>The shoes and the pack go here.</p>
+</div>
+{% else %}
+
+<section class="kit">
+    <h2>Shoes</h2>
+    {% if shelf.pairs %}
+    <p class="kit-sub">The miles on each pair. A ruck counts on the pair it was walked in.</p>
+    <ul class="kit-cards">
+        {% for pair in shelf.pairs %}
+        {{ pair_card(pair) }}
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="kit-sub">No pair is listed as in use.</p>
+    {% endif %}
+</section>
+
+<section class="kit">
+    <h2>The pack</h2>
+    {% if shelf.pack.now_lb is not none %}
+    <p class="kit-sub">The weight on the back, ruck by ruck.</p>
+    <dl class="tiles tiles-three">
+        <div class="tile">
+            <dt>Pack now</dt>
+            <dd>
+                <span class="value">{{ shelf.pack.now_lb|weight }}</span> <span class="unit">lb</span>
+                <span class="note">on the newest ruck</span>
+            </dd>
+        </div>
+        <div class="tile">
+            <dt>Heaviest</dt>
+            <dd>
+                <span class="value">{{ shelf.pack.heaviest.pack_weight_lb|weight }}</span> <span class="unit">lb</span>
+                <span class="note"><a href="/rucks/{{ shelf.pack.heaviest.id }}">{{ shelf.pack.heaviest.local_date|day_month_year }}</a></span>
+            </dd>
+        </div>
+        <div class="tile">
+            <dt>Hauled</dt>
+            <dd>
+                <span class="value">{{ shelf.pack.ton_miles|miles }}</span> <span class="unit">ton-miles</span>
+                <span class="note">pack weight times miles</span>
+            </dd>
+        </div>
+    </dl>
+    {% endif %}
+    {% if shelf.items %}
+    <ul class="kit-cards">
+        {% for item in shelf.items %}
+        {{ item_card(item) }}
+        {% endfor %}
+    </ul>
+    {% endif %}
+</section>
+
+{% if shelf.retired_pairs or shelf.retired_items %}
+<section class="kit">
+    <h2>Retired</h2>
+    <p class="kit-sub">Worn out, and done with the miles.</p>
+    <ul class="kit-cards">
+        {% for pair in shelf.retired_pairs %}
+        {{ pair_card(pair) }}
+        {% endfor %}
+        {% for item in shelf.retired_items %}
+        {{ item_card(item) }}
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
+
+{% endif %}
+{% endblock %}

@@ -1,0 +1,17 @@
+{# One field: a label, the input, a hint and the error for that input. #}
+{% macro field(name, label, type="text", hint=None, inputmode=None, placeholder=None, required=False) %}
+<div class="field{% if form.errors[name] %} field-bad{% endif %}">
+    <label for="{{ name }}">{{ label }}</label>
+    <input id="{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ form.values[name] }}"
+           {%- if inputmode %} inputmode="{{ inputmode }}"{% endif %}
+           {%- if placeholder %} placeholder="{{ placeholder }}"{% endif %}
+           {%- if required %} required{% endif %}
+           {%- if hint or form.errors[name] %} aria-describedby="{{ name }}-help"{% endif %}
+           {%- if form.errors[name] %} aria-invalid="true"{% endif %} autocomplete="off">
+    {% if form.errors[name] %}
+    <p class="field-error" id="{{ name }}-help">{{ form.errors[name] }}</p>
+    {% elif hint %}
+    <p class="field-hint" id="{{ name }}-help">{{ hint }}</p>
+    {% endif %}
+</div>
+{% endmacro %}
