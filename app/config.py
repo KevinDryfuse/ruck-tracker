@@ -19,6 +19,11 @@ ACCESS_DOMAIN_END = ".cloudflareaccess.com"
 # The import refuses a token shorter than this. A short token is easy to guess.
 MIN_INGEST_TOKEN = 24
 
+# An Instagram handle has 1 to 30 letters, digits, periods and underscores.
+INSTAGRAM_HANDLE = re.compile(r"[a-z0-9._]{1,30}")
+# These words start other Instagram addresses, like a post. They are not handles.
+NOT_HANDLES = frozenset({"accounts", "explore", "p", "reel", "reels", "stories", "tv"})
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -28,6 +33,10 @@ class Settings:
     goal_miles: float = 1500.0
     site_title: str = "Fifteen Hundred"
     site_tagline: str = "a ruck journal"
+    # The Instagram page of the rucks. The footer links to it. Empty means no link.
+    instagram_handle: str = ""
+    # The words of the link to the Instagram page.
+    instagram_name: str = "a midnight hike"
     edit_auth: str = EDIT_AUTH_ACCESS
     # The Cloudflare Access team, like "myteam.cloudflareaccess.com".
     access_team_domain: str = ""
@@ -55,6 +64,13 @@ class Settings:
     @property
     def tz(self) -> ZoneInfo:
         return ZoneInfo(self.timezone)
+
+    @property
+    def instagram_url(self) -> str:
+        """The address of the Instagram page. Empty when no handle is set."""
+        if not self.instagram_handle:
+            return ""
+        return f"https://www.instagram.com/{self.instagram_handle}/"
 
     @property
     def access_issuer(self) -> str:
@@ -104,6 +120,24 @@ def read_team_domain(text: str) -> str:
     return domain
 
 
+def read_instagram_handle(text: str) -> str:
+    """Tidy the Instagram handle. Accept "name", "@name" or the address of the page."""
+    handle = text.strip().lower()
+    if not handle:
+        return ""
+
+    handle = handle.removeprefix("https://").removeprefix("http://").removeprefix("www.")
+    if handle.startswith("instagram.com/"):
+        # Keep the first part of the path. Drop what a share link adds after it.
+        handle = re.split(r"[/?#]", handle.removeprefix("instagram.com/"))[0]
+    handle = handle.removeprefix("@")
+
+    # The footer puts the handle in a link. Accept only what Instagram accepts.
+    if not INSTAGRAM_HANDLE.fullmatch(handle) or handle in NOT_HANDLES:
+        raise ValueError(f'INSTAGRAM_HANDLE must be a handle or the address of the page, not "{text}"')
+    return handle
+
+
 def read_emails(text: str) -> frozenset[str]:
     """Read a list of emails with a comma between them."""
     return read_words(text)
@@ -137,6 +171,8 @@ def load_settings() -> Settings:
         goal_miles=float(env.get("GOAL_MILES", defaults.goal_miles)),
         site_title=env.get("SITE_TITLE", defaults.site_title),
         site_tagline=env.get("SITE_TAGLINE", defaults.site_tagline),
+        instagram_handle=read_instagram_handle(env.get("INSTAGRAM_HANDLE", "")),
+        instagram_name=env.get("INSTAGRAM_NAME", "").strip() or defaults.instagram_name,
         edit_auth=edit_auth,
         access_team_domain=read_team_domain(env.get("ACCESS_TEAM_DOMAIN", "")),
         access_aud=env.get("ACCESS_AUD", "").strip(),

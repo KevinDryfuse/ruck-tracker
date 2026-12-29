@@ -76,6 +76,8 @@ def create_app(
     templates.env.globals["site"] = {
         "title": settings.site_title,
         "tagline": settings.site_tagline,
+        "instagram_url": settings.instagram_url,
+        "instagram_name": settings.instagram_name,
         "demo": settings.demo,
     }
     templates.env.globals["asset_version"] = asset_version()

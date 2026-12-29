@@ -1,6 +1,14 @@
 import pytest
 
-from app.config import EDIT_AUTH_ACCESS, MIN_INGEST_TOKEN, Settings, load_settings, read_emails, read_team_domain
+from app.config import (
+    EDIT_AUTH_ACCESS,
+    MIN_INGEST_TOKEN,
+    Settings,
+    load_settings,
+    read_emails,
+    read_instagram_handle,
+    read_team_domain,
+)
 
 
 @pytest.mark.parametrize(
@@ -128,4 +136,77 @@ def test_a_negative_pack_weight_stops_the_app(monkeypatch):
     monkeypatch.setenv("DEFAULT_PACK_LB", "-5")
 
     with pytest.raises(ValueError, match="DEFAULT_PACK_LB"):
+        load_settings()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "example.handle_1",
+        "@example.handle_1",
+        "  Example.Handle_1  ",
+        "https://www.instagram.com/example.handle_1/",
+        "https://instagram.com/example.handle_1",
+        "instagram.com/example.handle_1?igsh=abc123",
+        "https://www.instagram.com/example.handle_1/?hl=en#top",
+    ],
+)
+def test_instagram_handle_is_tidied(text):
+    assert read_instagram_handle(text) == "example.handle_1"
+
+
+def test_empty_instagram_handle_stays_empty():
+    assert read_instagram_handle("  ") == ""
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "two words",
+        "x" * 31,
+        "https://www.instagram.com/",
+        "https://www.instagram.com/p/Cabc123/",
+        "https://www.instagram.com/reel/Cabc123/",
+        "https://evil.example/instagram.com/name",
+        "https://instagram.com.evil.example/name",
+        "javascript:alert(1)",
+        'name"onclick="x',
+    ],
+)
+def test_instagram_handle_must_be_a_handle(text):
+    # The footer puts the handle in a link. A different address must not get in.
+    with pytest.raises(ValueError, match="INSTAGRAM_HANDLE"):
+        read_instagram_handle(text)
+
+
+def test_new_settings_have_no_instagram_address():
+    assert Settings().instagram_url == ""
+
+
+def test_the_instagram_address_comes_from_the_handle():
+    settings = Settings(instagram_handle="example.handle_1")
+
+    assert settings.instagram_url == "https://www.instagram.com/example.handle_1/"
+
+
+def test_instagram_settings_come_from_the_environment(monkeypatch):
+    monkeypatch.setenv("INSTAGRAM_HANDLE", " @Example.Handle_1 ")
+    monkeypatch.setenv("INSTAGRAM_NAME", "  night miles  ")
+
+    settings = load_settings()
+
+    assert settings.instagram_handle == "example.handle_1"
+    assert settings.instagram_name == "night miles"
+
+
+def test_the_instagram_link_keeps_its_words_when_none_are_set(monkeypatch):
+    monkeypatch.setenv("INSTAGRAM_NAME", " ")
+
+    assert load_settings().instagram_name == "a midnight hike"
+
+
+def test_a_bad_instagram_handle_stops_the_app(monkeypatch):
+    monkeypatch.setenv("INSTAGRAM_HANDLE", "two words")
+
+    with pytest.raises(ValueError, match="INSTAGRAM_HANDLE"):
         load_settings()

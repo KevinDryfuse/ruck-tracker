@@ -14,6 +14,7 @@ It is live at https://ruck.americanbuttcouncil.org.
 - A page for each ruck: miles, pack weight, time, pace, climb, the log entry and the photos.
 - The tally at `/tally`: three charts of the year and four records.
 - The gear at `/gear`: the miles on each pair of shoes, the pack weight, and the rest of the kit.
+- A link to the Instagram page in the footer of each page. Set `INSTAGRAM_HANDLE` to show it.
 - The desk at `/admin`: add a ruck by hand, change it, delete it, and add photos to it. Add and change gear.
 - The import: the phone posts workouts from Apple Health, and each hike becomes a ruck.
 - The climb of a ruck from the import, worked out from terrain files.
@@ -267,6 +268,8 @@ Each setting is an environment variable. Copy `.env.example` to `.env` to change
 | `GOAL_MILES` | `1500` | The miles to reach. |
 | `SITE_TITLE` | `Fifteen Hundred` | The name on the sign at the top of each page. |
 | `SITE_TAGLINE` | `a ruck journal` | The handwritten line next to the sign. |
+| `INSTAGRAM_HANDLE` | empty | The Instagram page of the rucks: the handle, or the address of the page. The footer links to it. Empty means no link. |
+| `INSTAGRAM_NAME` | `a midnight hike` | The words of the link. |
 | `EDIT_AUTH` | `access` | How the desk checks the visitor. See [Who can edit](#who-can-edit). |
 | `ACCESS_TEAM_DOMAIN` | empty | The Cloudflare Access team, like `myteam.cloudflareaccess.com`. |
 | `ACCESS_AUD` | empty | The AUD tag of the Access application that guards `/admin`. |
@@ -389,5 +392,6 @@ The pace marker shows where an even pace stands when the day starts. A morning w
 - [ ] Routes: private until a ruck is marked to share
 - [x] Gear: miles on each pair of shoes, pack weight
 - [x] Charts: the tally page
+- [x] A link to the Instagram page
 - [x] Sign-in for the edit pages, with Cloudflare Access
 - [x] The tunnel and the public address

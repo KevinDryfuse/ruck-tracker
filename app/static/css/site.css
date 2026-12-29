@@ -463,6 +463,14 @@ a {
     color: var(--ink-soft);
 }
 
+/* The name of the Instagram page, in the hand of the journal. */
+.footer-also a {
+    color: var(--ember);
+    font-family: var(--font-hand);
+    font-size: 1.45rem;
+    line-height: 1;
+}
+
 /* ---------- Page headings ---------- */
 
 h1 {

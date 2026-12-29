@@ -40,6 +40,9 @@
 
     <footer class="wrap footer">
         <p>Miles on foot with a pack, out of Northern Kentucky.</p>
+        {% if site.instagram_url %}
+        <p class="footer-also">Also on Instagram: <a href="{{ site.instagram_url }}" target="_blank" rel="me noopener">{{ site.instagram_name }}</a></p>
+        {% endif %}
         <p><a href="/admin">The desk</a></p>
     </footer>
 </body>
