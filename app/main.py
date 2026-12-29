@@ -39,7 +39,11 @@ CONTENT_SECURITY_POLICY = "; ".join(
 ERROR_HEADINGS = {
     403: "This gate is locked",
     404: "Off the trail",
+    413: "Too much for one load",
 }
+
+# Show our own messages for these errors. Hide the stock ones, like "Not Found".
+OWN_MESSAGES = {403, 413}
 
 
 def asset_version() -> str:
@@ -84,8 +88,10 @@ def create_app(
     app.state.engine = engine
     app.state.open_session = sessionmaker(engine, expire_on_commit=False)
     app.state.local_today = local_today
-    # Copies the database after each change to a ruck.
-    app.state.backups = Backups(database_file(settings.database_url), Path(settings.backup_dir))
+    # Copies the database and the photos after each change to a ruck.
+    app.state.backups = Backups(
+        database_file(settings.database_url), Path(settings.backup_dir), Path(settings.photo_dir)
+    )
     app.state.templates = templates
 
     app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
@@ -114,8 +120,7 @@ def create_app(
                 "here": None,
                 "status_code": error.status_code,
                 "heading": ERROR_HEADINGS.get(error.status_code, "Something went wrong"),
-                # Show our own messages. Hide the stock ones, like "Not Found".
-                "detail": error.detail if error.status_code == 403 else None,
+                "detail": error.detail if error.status_code in OWN_MESSAGES else None,
             },
             status_code=error.status_code,
         )

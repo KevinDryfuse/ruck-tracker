@@ -45,6 +45,8 @@ class Settings:
     terrain_dir: str = "terrain"
     # The folder for the copies of the database.
     backup_dir: str = "backups"
+    # The folder for the photos of the rucks.
+    photo_dir: str = "photos"
     # Pretend today is this date. For the demo and for screenshots.
     today_override: date | None = None
     # Show a "demo data" label on each page.
@@ -144,6 +146,7 @@ def load_settings() -> Settings:
         default_pack_lb=default_pack_lb,
         terrain_dir=env.get("TERRAIN_DIR", "").strip() or defaults.terrain_dir,
         backup_dir=env.get("BACKUP_DIR", "").strip() or defaults.backup_dir,
+        photo_dir=env.get("PHOTO_DIR", "").strip() or defaults.photo_dir,
         today_override=date.fromisoformat(today_text) if today_text else None,
         demo=env.get("RUCK_DEMO", "").strip() == "1",
     )

@@ -27,6 +27,7 @@ def settings(tmp_path) -> Settings:
         edit_auth=EDIT_AUTH_LOCAL,
         terrain_dir=terrain.as_posix(),
         backup_dir=(tmp_path / "backups").as_posix(),
+        photo_dir=(tmp_path / "photos").as_posix(),
     )
 
 

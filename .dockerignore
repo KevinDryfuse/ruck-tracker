@@ -6,5 +6,6 @@ __pycache__
 data
 terrain
 backups
+photos
 tests
 secrets

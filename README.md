@@ -11,11 +11,11 @@ It is live at https://ruck.americanbuttcouncil.org.
 - The Trailhead page: miles done, miles to go, days left, miles needed each day, and ahead or behind an even pace.
 - A countdown before the goal year starts.
 - The log: each ruck of a year, by month, with the miles for each month.
-- A page for each ruck: miles, pack weight, time, pace, climb and the log entry.
-- The desk at `/admin`: add a ruck by hand, change it, delete it.
+- A page for each ruck: miles, pack weight, time, pace, climb, the log entry and the photos.
+- The desk at `/admin`: add a ruck by hand, change it, delete it, and add photos to it.
 - The import: the phone posts workouts from Apple Health, and each hike becomes a ruck.
 - The climb of a ruck from the import, worked out from terrain files.
-- Copies of the database: the app makes one after each change to a ruck.
+- Copies of the database and of the photos: the app makes them after each change to a ruck.
 
 See [the plan](#the-plan) for what comes next.
 
@@ -180,6 +180,25 @@ When a route needs a file that is not there, the ruck has no climb. The desk nam
 
 The files are the "skadi" tiles of the Terrain Tiles set on the AWS Open Data registry. United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.
 
+## Photos
+
+Add photos on the form of a ruck at the desk. The form takes up to 20 photos at a time. It reads JPEG, HEIC, PNG and WebP pictures.
+
+The app does not keep the file from the phone. It reads the picture and writes two new JPEG files:
+
+- A large file, 2000 pixels on its long side.
+- A small file, 720 pixels on its long side.
+
+The new files hold the picture and its colour profile. They do not hold the place, the time or the camera details that a phone adds. The app turns a sideways picture upright first.
+
+The files go in `photos/`. Each photo gets a random name, so nobody can guess its address.
+
+The page of a ruck shows the photos as square prints. A click opens the whole picture. One photo alone shows whole.
+
+Change a caption or remove a photo on the same form. The Save button saves the ruck, the captions and the removals together.
+
+The app removes the hidden details. It does not judge what the picture shows. A photo of the front door still shows the front door.
+
 ## Copies of the database
 
 The app copies the database after each change to a ruck: a new ruck from the import, and each save or delete at the desk.
@@ -191,19 +210,25 @@ The app copies the database after each change to a ruck: a new ruck from the imp
 - The app checks each copy before it replaces the last one.
 - The desk shows the day of the newest copy. It says so when a copy failed.
 
+The app copies the photos at the same time, to `photos/` in the same folder.
+
+- The app copies each new photo once. A photo file never changes.
+- A photo that is missing from the site stays in the copies. An empty photo folder costs no copy.
+- A photo that the desk removed moves to `photos-removed/`. It stays there for 30 days.
+
 The copies go in `backups/`. Keep them on a different disk from the database. Set `BACKUP_PATH` in `.env` to a folder on that disk, then start the app again:
 
 ```
 docker compose up -d
 ```
 
-Copy the database by hand:
+Copy the database and the photos by hand:
 
 ```
 docker exec ruck-tracker python -m app.backup
 ```
 
-Give the copy a name to keep it for always:
+Give the copy of the database a name to keep it for always:
 
 ```
 docker exec ruck-tracker python -m app.backup before-0003
@@ -213,7 +238,8 @@ Bring a copy back:
 
 1. Stop the app: `docker compose stop web`.
 2. Put the copy in `data/` with the name `ruck.db`.
-3. Start the app: `docker compose up -d`.
+3. Put the files from `photos/` of the copies in `photos/` of the project.
+4. Start the app: `docker compose up -d`.
 
 ## What stays private
 
@@ -224,6 +250,8 @@ The import keeps the GPS route of a ruck in the database. No page shows a route.
 The app sends a route to no service. The climb comes from terrain files on the disk.
 
 The app does not store heart rate. The import ignores each value it does not need.
+
+The app removes the place and the time from each photo before it saves the photo. A removed photo is gone from its address at once.
 
 ## Settings
 
@@ -245,7 +273,8 @@ Each setting is an environment variable. Copy `.env.example` to `.env` to change
 | `RUCK_WORKOUT_TYPES` | `hiking` | A workout is a ruck when its name has one of these words. Put a comma between them. |
 | `DEFAULT_PACK_LB` | `45` | The pack weight of a ruck from the import, in pounds. `0` leaves it empty. |
 | `TERRAIN_DIR` | `terrain` | The folder with the terrain files for the climb. |
-| `BACKUP_DIR` | `backups` | The folder for the copies of the database. Docker Compose sets it. |
+| `PHOTO_DIR` | `photos` | The folder for the photos. Docker Compose sets it. |
+| `BACKUP_DIR` | `backups` | The folder for the copies of the database and of the photos. Docker Compose sets it. |
 | `BACKUP_PATH` | `./backups` | Docker Compose only: the folder on the PC that holds the copies. |
 | `RUCK_TODAY` | empty | Pretend today is this date, as `2027-06-15`. For the demo. |
 | `RUCK_DEMO` | empty | Set it to `1` to show a "demo data" label on each page. |
@@ -263,7 +292,8 @@ app/
   ingest.py      The import: takes workouts from the phone and saves the rucks.
   health.py      Reads the JSON that the Health Auto Export app sends.
   terrain.py     The height of the ground, and the climb of a route over it.
-  backup.py      Copies of the database.
+  photos.py      Photos: read a picture, remove its hidden details, write the two files.
+  backup.py      Copies of the database and of the photos.
   config.py      Settings from the environment.
   goal.py        The maths for the yearly goal. No database, no clock.
   trail.py       Positions for the trail drawing on the Trailhead page.
@@ -278,7 +308,8 @@ app/
 migrations/      Database changes, in order.
 tools/           Scripts that make the drawings and get the terrain files.
 terrain/         The terrain files for the climb. Not in git.
-backups/         The copies of the database. Not in git.
+photos/          The photos of the rucks. Not in git.
+backups/         The copies of the database and of the photos. Not in git.
 secrets/         The tunnel token. Not in git.
 tests/           The tests.
 ```
@@ -313,7 +344,7 @@ The pace marker shows where an even pace stands when the day starts. A morning w
 - [x] Take workouts from Apple Health
 - [x] The climb from terrain files
 - [x] Copies of the database
-- [ ] Photos on a ruck page
+- [x] Photos on a ruck page
 - [ ] Routes: private until a ruck is marked to share
 - [ ] Gear: miles on each pair of shoes, pack weight
 - [ ] Charts

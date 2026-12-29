@@ -52,7 +52,7 @@
     <p class="desk-empty">The last copy failed. The log says why.</p>
     {% endif %}
     {% if copies.newest %}
-    <p class="desk-empty">The newest copy is from {{ copies.newest|long_date }}. The app keeps {{ copies.count }} {{ "copy" if copies.count == 1 else "copies" }}.</p>
+    <p class="desk-empty">The newest copy is from {{ copies.newest|long_date }}. The app keeps {{ copies.count }} {{ "copy" if copies.count == 1 else "copies" }}.{% if copies.photos %} The copies hold {{ copies.photos }} {{ "photo" if copies.photos == 1 else "photos" }}.{% endif %}</p>
     {% else %}
     <p class="desk-empty">No copy yet. The app makes one when a ruck changes.</p>
     {% endif %}

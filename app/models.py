@@ -9,6 +9,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
 from app.formatting import fmt_duration, fmt_pace, fmt_weight
+from app.photos import SMALL_EDGE, large_file, small_file
 from app.units import meters_to_feet, meters_to_miles
 
 SOURCE_MANUAL = "manual"
@@ -50,6 +51,13 @@ class Ruck(Base):
     # The GPS track. A page that does not ask for it does not load it.
     route: Mapped[Route | None] = relationship(
         back_populates="ruck", uselist=False, cascade="all, delete-orphan", passive_deletes=True
+    )
+    # The photos, in the order the page shows them.
+    photos: Mapped[list[Photo]] = relationship(
+        back_populates="ruck",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="Photo.position, Photo.id",
     )
 
     # The pages use these. They are not columns.
@@ -102,6 +110,47 @@ class Route(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
 
     ruck: Mapped[Ruck] = relationship(back_populates="route")
+
+
+class Photo(Base):
+    """One photo of a ruck. Its two files are in the photo folder."""
+
+    __tablename__ = "photos"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    ruck_id: Mapped[int] = mapped_column(ForeignKey("rucks.id", ondelete="CASCADE"), nullable=False, index=True)
+    # The random name of the two files, with no extension.
+    name: Mapped[str] = mapped_column(String(32), nullable=False, unique=True)
+    # The size of the large file, in pixels.
+    width: Mapped[int] = mapped_column(Integer, nullable=False)
+    height: Mapped[int] = mapped_column(Integer, nullable=False)
+    caption: Mapped[str | None] = mapped_column(String(200))
+    # The place of the photo on the page. The lowest number comes first.
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
+
+    ruck: Mapped[Ruck] = relationship(back_populates="photos")
+
+    @property
+    def large_url(self) -> str:
+        return f"/photos/{large_file(self.name)}"
+
+    @property
+    def small_url(self) -> str:
+        return f"/photos/{small_file(self.name)}"
+
+    @property
+    def small_width(self) -> int:
+        """The width of the small file, in pixels."""
+        longest = max(self.width, self.height)
+        if longest <= SMALL_EDGE:
+            return self.width
+        return max(1, round(self.width * SMALL_EDGE / longest))
+
+    @property
+    def alt(self) -> str:
+        """The words for a visitor who cannot see the photo."""
+        return self.caption or "A photo from this ruck"
 
 
 class HealthWorkout(Base):

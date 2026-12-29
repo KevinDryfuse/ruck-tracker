@@ -668,6 +668,85 @@ h1 {
     margin-top: 2rem;
 }
 
+/* ---------- Photos: prints stuck in the journal ---------- */
+
+.prints {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.6rem 1.3rem;
+    max-width: 48rem;
+    margin: 2.5rem auto 0;
+    padding: 0;
+    list-style: none;
+}
+
+.print {
+    margin: 0;
+    padding: 0.55rem;
+    border: 1px solid var(--rule);
+    background: #fffdf6;
+    box-shadow: 0 2px 6px rgba(42, 37, 29, 0.18);
+}
+
+/* Each print sits a little crooked, like a print stuck in by hand. */
+.prints li:nth-child(odd) .print {
+    transform: rotate(-0.7deg);
+}
+
+.prints li:nth-child(even) .print {
+    transform: rotate(0.6deg);
+}
+
+.print a {
+    display: block;
+}
+
+.print a:focus-visible {
+    outline: 3px solid var(--blaze);
+    outline-offset: 2px;
+}
+
+/* A square cut of the picture. The link opens the whole picture. */
+.print img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    object-fit: cover;
+    background: var(--sage);
+}
+
+.print figcaption {
+    padding: 0.45rem 0.2rem 0;
+    font-family: var(--font-hand);
+    font-size: 1.35rem;
+    line-height: 1.15;
+    text-align: center;
+}
+
+.prints-two {
+    grid-template-columns: repeat(2, 1fr);
+    max-width: 38rem;
+}
+
+/* One photo: show the whole picture, not a square cut. */
+.prints-one {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    max-width: 44rem;
+}
+
+.prints-one .print {
+    transform: none;
+}
+
+.prints-one .print img {
+    width: auto;
+    max-width: 100%;
+    max-height: 80vh;
+    aspect-ratio: auto;
+}
+
 .turn {
     display: flex;
     justify-content: space-between;
@@ -803,7 +882,8 @@ h1 {
     margin-bottom: 1.1rem;
 }
 
-.field label {
+.field label,
+.photo-edit legend {
     display: block;
     margin-bottom: 0.25rem;
     color: var(--bark);
@@ -857,6 +937,65 @@ h1 {
 .field-bad input,
 .field-bad textarea {
     border-color: #8f2f12;
+}
+
+.field input[type="file"] {
+    padding: 0.5rem;
+    border-style: dashed;
+    background: transparent;
+}
+
+/* The photos a ruck has, each with its caption and a box to remove it. */
+.photo-edit {
+    min-width: 0;
+    margin: 0 0 1.1rem;
+    padding: 0;
+    border: 0;
+}
+
+.photo-edit legend {
+    padding: 0;
+}
+
+.photo-edit ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.photo-edit li {
+    display: grid;
+    grid-template-columns: 5.5rem 1fr;
+    gap: 0 1rem;
+    padding: 0.8rem 0;
+    border-bottom: 1px solid var(--rule);
+}
+
+.photo-edit img {
+    display: block;
+    width: 5.5rem;
+    height: 5.5rem;
+    border: 1px solid var(--rule);
+    object-fit: cover;
+}
+
+.photo-edit .field {
+    margin-bottom: 0.5rem;
+}
+
+.check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: #8f2f12;
+    font-size: 0.95rem;
+}
+
+.check input {
+    width: 1.15rem;
+    height: 1.15rem;
+    margin: 0;
+    accent-color: var(--ember);
 }
 
 .form-actions {
@@ -919,6 +1058,19 @@ h1 {
 
     .field-row {
         grid-template-columns: 1fr;
+    }
+
+    .prints {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 1.1rem 0.9rem;
+    }
+
+    .print {
+        padding: 0.4rem;
+    }
+
+    .print figcaption {
+        font-size: 1.15rem;
     }
 
     .desk-list li {

@@ -25,11 +25,11 @@
     <p class="hand">the desk</p>
     <h1>{{ "Edit a ruck" if ruck else "Add a ruck" }}</h1>
 
-    {% if form.errors %}
+    {% if form.errors or photo_problem %}
     <p class="form-problem" role="alert">Fix the marked fields, then save again.</p>
     {% endif %}
 
-    <form class="form" method="post" novalidate>
+    <form class="form" method="post" enctype="multipart/form-data" novalidate>
         <div class="field-row">
             {{ field("date", "Date", type="date", required=True) }}
             {{ field("time", "Start time", type="time", hint="Optional. It stays private.") }}
@@ -58,6 +58,42 @@
             {% endif %}
         </div>
 
+        <div class="field{% if photo_problem or refused %} field-bad{% endif %}" id="photos">
+            <label for="photos-input">Add photos</label>
+            <input id="photos-input" name="photos" type="file" accept="image/*" multiple aria-describedby="photos-help">
+            {% if photo_problem %}
+            <p class="field-error" id="photos-help">{{ photo_problem }}</p>
+            {% elif refused %}
+            <p class="field-error" id="photos-help" role="alert">{{ refused }} {{ "photo" if refused == 1 else "photos" }} did not load. The app reads JPEG, HEIC, PNG and WebP pictures.</p>
+            {% else %}
+            <p class="field-hint" id="photos-help">Up to {{ max_photos }} at a time. The app removes the place and the time that a phone hides in a photo.</p>
+            {% endif %}
+        </div>
+
+        {% if photos %}
+        <fieldset class="photo-edit">
+            <legend>Photos on this ruck</legend>
+            <ul>
+                {% for photo in photos %}
+                <li>
+                    <img src="{{ photo.small_url }}" alt="" width="88" height="88" loading="lazy">
+                    <div>
+                        <div class="field">
+                            <label for="caption_{{ photo.id }}">Caption</label>
+                            <input id="caption_{{ photo.id }}" name="caption_{{ photo.id }}" type="text" maxlength="200"
+                                   value="{{ typed.get('caption_' ~ photo.id, photo.caption or '') }}" autocomplete="off">
+                        </div>
+                        <label class="check">
+                            <input type="checkbox" name="remove_{{ photo.id }}" value="1"{% if typed.get('remove_' ~ photo.id) %} checked{% endif %}>
+                            Remove this photo
+                        </label>
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+        </fieldset>
+        {% endif %}
+
         <div class="form-actions">
             <button class="btn" type="submit">{{ "Save the changes" if ruck else "Save the ruck" }}</button>
             <a href="{{ '/rucks/' ~ ruck.id if ruck else '/admin' }}">Cancel</a>
@@ -68,7 +104,7 @@
     <details class="danger">
         <summary>Delete this ruck</summary>
         <form method="post" action="/admin/rucks/{{ ruck.id }}/delete">
-            <p>This removes the ruck and its log entry. You cannot undo it.</p>
+            <p>This removes the ruck, its log entry and its photos. You cannot undo it.</p>
             <button class="btn btn-danger" type="submit">Delete it</button>
         </form>
     </details>

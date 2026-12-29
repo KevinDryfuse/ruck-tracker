@@ -50,6 +50,31 @@
     </div>
     {% endif %}
 
+    {% if photos %}
+    <ul class="prints{% if photos|length == 1 %} prints-one{% elif photos|length == 2 %} prints-two{% endif %}">
+        {% for photo in photos %}
+        <li>
+            <figure class="print">
+                <a href="{{ photo.large_url }}">
+                    {% if photos|length == 1 %}
+                    <img src="{{ photo.small_url }}"
+                         srcset="{{ photo.small_url }} {{ photo.small_width }}w, {{ photo.large_url }} {{ photo.width }}w"
+                         sizes="(max-width: 46rem) 100vw, 44rem"
+                         alt="{{ photo.alt }}" width="{{ photo.width }}" height="{{ photo.height }}">
+                    {% else %}
+                    <img src="{{ photo.small_url }}" alt="{{ photo.alt }}"
+                         width="{{ photo.width }}" height="{{ photo.height }}" loading="lazy" decoding="async">
+                    {% endif %}
+                </a>
+                {% if photo.caption %}
+                <figcaption>{{ photo.caption }}</figcaption>
+                {% endif %}
+            </figure>
+        </li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+
     <nav class="turn" aria-label="Other pages">
         {% if before %}
         <a class="turn-back" rel="prev" href="/rucks/{{ before.id }}">

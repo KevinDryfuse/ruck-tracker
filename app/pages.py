@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
 
 from app import rucks
 from app.goal import goal_status
+from app.photos import photo_path
 from app.trail import build_trail
 
 router = APIRouter()
@@ -78,9 +81,24 @@ def ruck_page(request: Request, ruck_id: int) -> HTMLResponse:
             raise HTTPException(status_code=404)
         number = rucks.page_number(session, ruck)
         before, after = rucks.neighbours(session, ruck)
+        shown = list(ruck.photos)
 
     return render(
         request,
         "ruck.html",
-        {"here": "log", "ruck": ruck, "page_number": number, "before": before, "after": after},
+        {"here": "log", "ruck": ruck, "photos": shown, "page_number": number, "before": before, "after": after},
+    )
+
+
+@router.get("/photos/{file_name}")
+def photo_file(request: Request, file_name: str) -> FileResponse:
+    path = photo_path(Path(request.app.state.settings.photo_dir), file_name)
+    if path is None:
+        raise HTTPException(status_code=404)
+    # The browser can keep the file: a name never gets a new picture.
+    # "private" keeps it out of shared caches, so a deleted photo is gone from the site at once.
+    return FileResponse(
+        path,
+        media_type="image/jpeg",
+        headers={"Cache-Control": "private, max-age=31536000, immutable"},
     )
