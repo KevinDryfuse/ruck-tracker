@@ -384,9 +384,11 @@ a {
     letter-spacing: 0;
 }
 
+/* A unit stays in one piece. "/mi" does not break after the slash. */
 .tile .unit {
     color: var(--ink-soft);
     font-size: 0.95rem;
+    white-space: nowrap;
 }
 
 .tile .note {
@@ -755,9 +757,10 @@ h1 {
     font-size: 1.15rem;
 }
 
+/* Five tiles fit on one line, each wide enough for "18:45 /mi". */
 .tiles-fit {
-    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
-    max-width: 48rem;
+    grid-template-columns: repeat(auto-fit, minmax(9.25rem, 1fr));
+    max-width: 50rem;
     margin-right: auto;
     margin-left: auto;
 }
