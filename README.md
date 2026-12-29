@@ -19,11 +19,11 @@ See [the plan](#the-plan) for what comes next.
 
 ## Where the miles come from
 
-An Apple Watch records each ruck. The watch saves the workout to Apple Health on the phone. The Health Auto Export app on the phone sends each workout to this app. See [Take workouts from Apple Health](#take-workouts-from-apple-health).
+The Strava app records each ruck as a Hike. The Send to Health setting in Strava copies the activity to Apple Health on the phone. The Health Auto Export app on the phone sends each workout to this app. See [Take workouts from Apple Health](#take-workouts-from-apple-health).
 
-The watch gives the date, miles, time and climb. Add the pack weight and the log entry at the desk.
+The import gives the date, miles, time and route. Strava does not send the climb to Apple Health. Add the climb, the pack weight and the log entry at the desk.
 
-The first version of this project was a script that pulled hikes from the Strava API. The Strava API rules from June 2026 let an app show that data to the athlete only. A public page needs a different source, so this app reads Apple Health and does not read Strava.
+The first version of this project was a script that pulled hikes from the Strava API. The Strava API rules from June 2026 let an app show that data to the athlete only. A public page needs a different source, so this app reads Apple Health and does not call the Strava API.
 
 ## Run it
 
@@ -90,13 +90,17 @@ The import is at `/ingest/apple-health`. It is off until `INGEST_TOKEN` has a va
    ```
 
 2. Put the token in `.env` as `INGEST_TOKEN`. Start the app again: `docker compose up -d`.
-3. On the phone, install Health Auto Export. Make an automation:
+3. In the Strava app, open Settings, then Manage Apps and Devices, then Health. Turn on Send to Health.
+4. On the phone, install Health Auto Export. Make an automation:
    - Destination: REST API. Format: JSON.
    - URL: `https://ruck.example.com/ingest/apple-health`.
    - HTTP header: the key is `Authorization`. The value is `Bearer`, a space, then the token.
    - Data type: Workouts. Turn on Include Route Data. Turn off Include Workout Metrics.
    - Export version: Version 2.
-4. Tap Run Now. The desk lists each workout that came in, under "From Apple Health".
+   - Sync frequency: 1 hour.
+5. Record a Hike in Strava, then tap Run Now. The desk lists each workout that came in, under "From Apple Health".
+
+Run Now sends the workouts of yesterday and today. Use Manual Upload in Health Auto Export for older dates.
 
 What the import does with a workout:
 
@@ -228,7 +232,7 @@ The pace marker shows where an even pace stands when the day starts. A morning w
 - [x] The goal and the Trailhead page
 - [x] Add a ruck by hand: date, miles, pack weight, log entry
 - [x] The log and a page for each ruck
-- [ ] Take workouts from Apple Health
+- [x] Take workouts from Apple Health
 - [ ] Photos on a ruck page
 - [ ] Routes: private until a ruck is marked to share
 - [ ] Gear: miles on each pair of shoes, pack weight
