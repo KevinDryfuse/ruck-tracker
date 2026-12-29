@@ -19,7 +19,10 @@ from app.units import miles_to_meters
 def settings(tmp_path) -> Settings:
     """Settings for a PC with the edit pages open, like a dev machine."""
     database = (tmp_path / "test.db").as_posix()
-    return Settings(database_url=f"sqlite:///{database}", edit_auth=EDIT_AUTH_LOCAL)
+    # An empty folder. A test that needs terrain writes its own file there.
+    terrain = tmp_path / "terrain"
+    terrain.mkdir()
+    return Settings(database_url=f"sqlite:///{database}", edit_auth=EDIT_AUTH_LOCAL, terrain_dir=terrain.as_posix())
 
 
 @pytest.fixture

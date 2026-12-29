@@ -31,7 +31,7 @@
         {% for workout, ruck_id in from_health %}
         <li>
             <span class="desk-date">{{ workout.local_date|short_date }}, {{ workout.local_date.year }}</span>
-            <span class="desk-title">{{ workout.name or "Workout" }}</span>
+            <span class="desk-title">{{ workout.name or "Workout" }}{% if workout.outcome == "ruck" and workout.note %} <span class="desk-note">{{ workout.note }}</span>{% endif %}</span>
             <span class="desk-miles">{% if workout.miles is not none %}{{ workout.miles|miles(2) }} mi{% endif %}</span>
             {% if workout.outcome == "ruck" and ruck_id %}
             <a href="/admin/rucks/{{ ruck_id }}/edit">Ruck</a>

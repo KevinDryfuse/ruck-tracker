@@ -13,6 +13,7 @@ import threading
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
+from pathlib import Path
 
 from fastapi import APIRouter, Request
 from fastapi.concurrency import run_in_threadpool
@@ -24,6 +25,7 @@ from app.config import Settings
 from app.forms import MAX_MILES
 from app.health import BadPayload, BadWorkout, Workout, is_ruck_type, pack_route, parse_workout, read_workouts
 from app.models import OUTCOME_RUCK, OUTCOME_SKIPPED, SOURCE_APPLE_HEALTH, HealthWorkout, Route, Ruck
+from app.terrain import climb_over_terrain
 from app.units import miles_to_meters
 
 log = logging.getLogger("ruck.ingest")
@@ -108,7 +110,22 @@ def add_missing_route(session: Session, workout: Workout) -> None:
         ruck.route = make_route(workout)
 
 
-def store_workout(session: Session, workout: Workout, types: frozenset[str], now: datetime, tally: Tally) -> None:
+def find_climb(workout: Workout, terrain_dir: str) -> tuple[float | None, str | None]:
+    """Return the climb in metres, and a note when the import could not work it out."""
+    if workout.elevation_gain_m is not None or not workout.route:
+        return workout.elevation_gain_m, None
+
+    # Strava sends no climb to Apple Health. Work it out from the ground under the route.
+    found = climb_over_terrain(Path(terrain_dir), workout.route)
+    if not found.missing:
+        return found.climb_m, None
+
+    names = ", ".join(found.missing)
+    log.warning("No terrain file %s. The ruck has no climb.", names)
+    return None, f"No climb: the terrain file {names} is missing"[:200]
+
+
+def store_workout(session: Session, workout: Workout, settings: Settings, now: datetime, tally: Tally) -> None:
     seen = session.scalar(select(HealthWorkout).where(HealthWorkout.source_id == workout.source_id))
 
     if seen is not None and seen.outcome == OUTCOME_RUCK:
@@ -128,13 +145,14 @@ def store_workout(session: Session, workout: Workout, types: frozenset[str], now
     seen.distance_m = workout.distance_m
     seen.last_seen_at = now
 
-    reason = why_skip(workout, types)
+    reason = why_skip(workout, settings.ruck_workout_types)
     if reason is not None:
         seen.outcome = OUTCOME_SKIPPED
         seen.note = reason
         tally.skipped += 1
         return
 
+    climb, climb_note = find_climb(workout, settings.terrain_dir)
     ruck = Ruck(
         source=SOURCE_APPLE_HEALTH,
         source_id=workout.source_id,
@@ -142,14 +160,15 @@ def store_workout(session: Session, workout: Workout, types: frozenset[str], now
         local_date=workout.local_date,
         distance_m=workout.distance_m,
         duration_s=workout.duration_s,
-        elevation_gain_m=workout.elevation_gain_m,
+        elevation_gain_m=climb,
+        pack_weight_lb=settings.assumed_pack_lb,
     )
     if workout.route:
         ruck.route = make_route(workout)
     session.add(ruck)
 
     seen.outcome = OUTCOME_RUCK
-    seen.note = None
+    seen.note = climb_note
     tally.added += 1
 
 
@@ -167,7 +186,7 @@ def store_workouts(open_session: Callable[[], Session], settings: Settings, raws
                 if len(tally.problems) < MAX_PROBLEMS:
                     tally.problems.append(str(problem))
                 continue
-            store_workout(session, workout, settings.ruck_workout_types, now, tally)
+            store_workout(session, workout, settings, now, tally)
         session.commit()
 
     return tally

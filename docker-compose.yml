@@ -7,11 +7,14 @@ services:
         required: false
     environment:
       DATABASE_URL: sqlite:////app/data/ruck.db
+      TERRAIN_DIR: /app/terrain
     # Only this PC can reach the port. The tunnel is the way in from outside.
     ports:
       - "127.0.0.1:8200:8200"
     volumes:
       - ./data:/app/data
+      # The terrain files for the climb. The app only reads them.
+      - ./terrain:/app/terrain:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8200/healthz')"]
       interval: 30s

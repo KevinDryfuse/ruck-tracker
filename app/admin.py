@@ -58,6 +58,8 @@ def new_ruck(request: Request) -> HTMLResponse:
     state = request.app.state
     with state.open_session() as session:
         pack_lb = rucks.last_pack_weight(session)
+    if pack_lb is None:
+        pack_lb = state.settings.assumed_pack_lb
     return show_form(request, blank_form(state.local_today(), pack_lb), ruck=None)
 
 

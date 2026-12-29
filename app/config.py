@@ -39,6 +39,10 @@ class Settings:
     ingest_token: str = field(default="", repr=False)
     # A workout is a ruck when its name has one of these words, in small letters.
     ruck_workout_types: frozenset[str] = frozenset({"hiking"})
+    # The pack weight of a ruck from the import, in pounds. 0 leaves it empty.
+    default_pack_lb: float = 45.0
+    # The folder with the terrain files. The import works out the climb from them.
+    terrain_dir: str = "terrain"
     # Pretend today is this date. For the demo and for screenshots.
     today_override: date | None = None
     # Show a "demo data" label on each page.
@@ -67,6 +71,11 @@ class Settings:
             "ACCESS_EMAILS": self.access_emails,
         }
         return [name for name, value in values.items() if not value]
+
+    @property
+    def assumed_pack_lb(self) -> float | None:
+        """The pack weight to assume for a ruck. None when the setting is 0."""
+        return self.default_pack_lb if self.default_pack_lb > 0 else None
 
     @property
     def ingest_ready(self) -> bool:
@@ -113,6 +122,10 @@ def load_settings() -> Settings:
     today_text = env.get("RUCK_TODAY", "").strip()
     workout_types = read_words(env.get("RUCK_WORKOUT_TYPES", ""))
 
+    default_pack_lb = float(env.get("DEFAULT_PACK_LB", "").strip() or defaults.default_pack_lb)
+    if default_pack_lb < 0:
+        raise ValueError(f"DEFAULT_PACK_LB must be 0 or more, not {default_pack_lb:g}")
+
     return Settings(
         database_url=env.get("DATABASE_URL", defaults.database_url),
         timezone=env.get("RUCK_TZ", defaults.timezone),
@@ -126,6 +139,8 @@ def load_settings() -> Settings:
         access_emails=read_emails(env.get("ACCESS_EMAILS", "")),
         ingest_token=env.get("INGEST_TOKEN", "").strip(),
         ruck_workout_types=workout_types or defaults.ruck_workout_types,
+        default_pack_lb=default_pack_lb,
+        terrain_dir=env.get("TERRAIN_DIR", "").strip() or defaults.terrain_dir,
         today_override=date.fromisoformat(today_text) if today_text else None,
         demo=env.get("RUCK_DEMO", "").strip() == "1",
     )

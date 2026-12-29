@@ -35,6 +35,18 @@ def test_new_form_offers_the_last_pack_weight(make_app, client_for, add_ruck):
     assert 'name="pack_lb" type="text" value="40"' in page
 
 
+def test_new_form_offers_the_pack_weight_setting_when_no_ruck_has_one(make_app, client_for):
+    page = client_for(make_app()).get("/admin/rucks/new").text
+
+    assert 'name="pack_lb" type="text" value="45"' in page
+
+
+def test_new_form_leaves_the_pack_weight_empty_when_the_setting_is_zero(make_app, client_for):
+    page = client_for(make_app(default_pack_lb=0)).get("/admin/rucks/new").text
+
+    assert 'name="pack_lb" type="text" value=""' in page
+
+
 def test_save_a_ruck(make_app, client_for, all_rucks):
     app = make_app()
     client = client_for(app)

@@ -7,6 +7,7 @@ from app import ingest
 from app.health import unpack_route
 from app.models import OUTCOME_RUCK, OUTCOME_SKIPPED, SOURCE_APPLE_HEALTH, HealthWorkout, Route
 from tests.test_health import WORKOUT
+from tests.test_terrain import hike_on_a_hill, write_tile
 
 ADDRESS = "/ingest/apple-health"
 TOKEN = "test-token-" + "x" * 30
@@ -124,9 +125,57 @@ def test_a_hike_becomes_a_ruck(app, client, all_rucks):
     assert ruck.miles == pytest.approx(4.25)
     assert ruck.duration_s == 4320
     assert ruck.climb_ft == pytest.approx(410)
-    assert ruck.pack_weight_lb is None
+    assert ruck.pack_weight_lb == 45
     assert ruck.title is None
     assert ruck.log_entry is None
+
+
+def test_the_pack_weight_setting_can_leave_the_weight_empty(make_app, client_for, all_rucks):
+    app = make_app(ingest_token=TOKEN, default_pack_lb=0)
+
+    send(client_for(app), WORKOUT)
+
+    (ruck,) = all_rucks(app)
+    assert ruck.pack_weight_lb is None
+
+
+# ---------- The climb ----------
+
+
+def test_a_hike_with_no_climb_gets_it_from_the_terrain(app, client, all_rucks):
+    write_tile(app.state.settings.terrain_dir)
+
+    send(client, hike_on_a_hill())
+
+    (ruck,) = all_rucks(app)
+    assert ruck.elevation_gain_m == pytest.approx(30)
+    assert health_workouts(app)[0].note is None
+
+
+def test_the_climb_of_the_workout_wins_over_the_terrain(app, client, all_rucks):
+    write_tile(app.state.settings.terrain_dir)
+
+    send(client, {**hike_on_a_hill(), "elevationUp": {"qty": 410, "units": "ft"}})
+
+    (ruck,) = all_rucks(app)
+    assert ruck.climb_ft == pytest.approx(410)
+
+
+def test_a_hike_off_the_terrain_files_has_no_climb_and_the_desk_says_why(app, client, all_rucks):
+    send(client, hike_on_a_hill())
+
+    (ruck,) = all_rucks(app)
+    assert ruck.elevation_gain_m is None
+    assert ruck.miles == pytest.approx(4.25)
+    assert "No climb: the terrain file N37W123 is missing" in client.get("/admin").text
+
+
+def test_a_hike_with_no_route_and_no_climb_has_no_note(app, client, all_rucks):
+    send(client, {**hike_on_a_hill(), "route": []})
+
+    (ruck,) = all_rucks(app)
+    assert ruck.elevation_gain_m is None
+    assert health_workouts(app)[0].note is None
 
 
 def test_the_ruck_counts_toward_the_goal(client):
@@ -375,7 +424,7 @@ def test_the_desk_asks_for_notes_on_a_ruck_from_the_watch(client):
 
     assert '<a href="/admin/rucks/1/edit">Add notes</a>' in client.get("/admin").text
 
-    client.post("/admin/rucks/1/edit", data={"date": "2027-01-01", "miles": "4.25", "pack_lb": "35"})
+    client.post("/admin/rucks/1/edit", data={"date": "2027-01-01", "miles": "4.25", "log_entry": "Cold and clear."})
 
     assert '<a href="/admin/rucks/1/edit">Edit</a>' in client.get("/admin").text
 

@@ -60,8 +60,8 @@ class Ruck(Base):
 
     @property
     def needs_notes(self) -> bool:
-        """True for a ruck from Apple Health with no pack weight and no log entry."""
-        return self.source == SOURCE_APPLE_HEALTH and self.pack_weight_lb is None and not self.log_entry
+        """True for a ruck from Apple Health with no log entry."""
+        return self.source == SOURCE_APPLE_HEALTH and not self.log_entry
 
     @property
     def climb_ft(self) -> float | None:

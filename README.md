@@ -14,6 +14,7 @@ It is live at https://ruck.americanbuttcouncil.org.
 - A page for each ruck: miles, pack weight, time, pace, climb and the log entry.
 - The desk at `/admin`: add a ruck by hand, change it, delete it.
 - The import: the phone posts workouts from Apple Health, and each hike becomes a ruck.
+- The climb of a ruck from the import, worked out from terrain files.
 
 See [the plan](#the-plan) for what comes next.
 
@@ -21,7 +22,9 @@ See [the plan](#the-plan) for what comes next.
 
 The Strava app records each ruck as a Hike. The Send to Health setting in Strava copies the activity to Apple Health on the phone. The Health Auto Export app on the phone sends each workout to this app. See [Take workouts from Apple Health](#take-workouts-from-apple-health).
 
-The import gives the date, miles, time and route. Strava does not send the climb to Apple Health. Add the climb, the pack weight and the log entry at the desk.
+The import gives the date, miles, time and route. Strava does not send the climb to Apple Health, so the import works it out from terrain files. See [The climb](#the-climb).
+
+The import sets the pack weight to `DEFAULT_PACK_LB`, 45 pounds. Change the weight and add the log entry at the desk.
 
 The first version of this project was a script that pulled hikes from the Strava API. The Strava API rules from June 2026 let an app show that data to the athlete only. A public page needs a different source, so this app reads Apple Health and does not call the Strava API.
 
@@ -107,6 +110,7 @@ What the import does with a workout:
 - A workout is a ruck when its name has a word from `RUCK_WORKOUT_TYPES`. The default is `hiking`.
 - The import skips other workouts. The desk lists them with the reason.
 - The same workout twice makes one ruck. The phone sends the last two days on each run.
+- A new ruck gets the pack weight from `DEFAULT_PACK_LB`.
 - The import does not change a ruck after it makes it. An edit at the desk stays.
 - A deleted ruck does not come back.
 
@@ -153,11 +157,35 @@ The desk also refuses a form that a different website sends.
 
 The import has no sign-in page, because a program calls it. It checks the token in the `Authorization` header instead. It checks the token before it reads the body.
 
+## The climb
+
+Strava sends no climb to Apple Health. The route it sends has positions only, with no altitude. The import reads the height of the ground under each point of the route from terrain files. Then it adds up the rises.
+
+- A rise counts when it is 3 metres or more.
+- A dip under 3 metres does not end a rise.
+- A workout that brings its own climb keeps it.
+- The number is an estimate. Expect it near the Strava number, not equal to it.
+- A climb typed at the desk stays.
+
+A terrain file covers one degree of latitude by one degree of longitude. Its name is the south-west corner of that square. `N39W085` and `N38W085` cover Northern Kentucky and Cincinnati. Get them with:
+
+```
+python tools/get_terrain.py N39W085 N38W085
+```
+
+The files go in `terrain/`. One file is 25 MB. Git does not track them. The app reads them from the disk. It does not use the network for the climb.
+
+When a route needs a file that is not there, the ruck has no climb. The desk names the missing file. Get the file, then type the climb at the desk.
+
+The files are the "skadi" tiles of the Terrain Tiles set on the AWS Open Data registry. United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.
+
 ## What stays private
 
 The pages show the date of a ruck and not its start time.
 
 The import keeps the GPS route of a ruck in the database. No page shows a route. Deleting a ruck deletes its route.
+
+The app sends a route to no service. The climb comes from terrain files on the disk.
 
 The app does not store heart rate. The import ignores each value it does not need.
 
@@ -179,6 +207,8 @@ Each setting is an environment variable. Copy `.env.example` to `.env` to change
 | `ACCESS_EMAILS` | empty | The emails that may edit, with a comma between them. |
 | `INGEST_TOKEN` | empty | The token the phone sends with each import. At least 24 characters. |
 | `RUCK_WORKOUT_TYPES` | `hiking` | A workout is a ruck when its name has one of these words. Put a comma between them. |
+| `DEFAULT_PACK_LB` | `45` | The pack weight of a ruck from the import, in pounds. `0` leaves it empty. |
+| `TERRAIN_DIR` | `terrain` | The folder with the terrain files for the climb. |
 | `RUCK_TODAY` | empty | Pretend today is this date, as `2027-06-15`. For the demo. |
 | `RUCK_DEMO` | empty | Set it to `1` to show a "demo data" label on each page. |
 
@@ -194,6 +224,7 @@ app/
   forms.py       Reads and checks the add-a-ruck form.
   ingest.py      The import: takes workouts from the phone and saves the rucks.
   health.py      Reads the JSON that the Health Auto Export app sends.
+  terrain.py     The height of the ground, and the climb of a route over it.
   config.py      Settings from the environment.
   goal.py        The maths for the yearly goal. No database, no clock.
   trail.py       Positions for the trail drawing on the Trailhead page.
@@ -206,7 +237,8 @@ app/
   templates/     The pages.
   static/        The stylesheet and images.
 migrations/      Database changes, in order.
-tools/           Scripts that make the drawings.
+tools/           Scripts that make the drawings and get the terrain files.
+terrain/         The terrain files for the climb. Not in git.
 secrets/         The tunnel token. Not in git.
 tests/           The tests.
 ```
@@ -233,6 +265,7 @@ The pace marker shows where an even pace stands when the day starts. A morning w
 - [x] Add a ruck by hand: date, miles, pack weight, log entry
 - [x] The log and a page for each ruck
 - [x] Take workouts from Apple Health
+- [x] The climb from terrain files
 - [ ] Photos on a ruck page
 - [ ] Routes: private until a ruck is marked to share
 - [ ] Gear: miles on each pair of shoes, pack weight

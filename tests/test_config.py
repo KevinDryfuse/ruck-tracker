@@ -97,3 +97,35 @@ def test_hiking_is_the_ruck_type_when_none_is_set(monkeypatch):
     monkeypatch.setenv("RUCK_WORKOUT_TYPES", " ")
 
     assert load_settings().ruck_workout_types == frozenset({"hiking"})
+
+
+def test_a_ruck_from_the_import_weighs_45_pounds_by_default():
+    assert Settings().assumed_pack_lb == 45
+    assert Settings(default_pack_lb=0).assumed_pack_lb is None
+
+
+def test_the_pack_weight_and_terrain_folder_come_from_the_environment(monkeypatch):
+    monkeypatch.setenv("DEFAULT_PACK_LB", " 40 ")
+    monkeypatch.setenv("TERRAIN_DIR", " /srv/terrain ")
+
+    settings = load_settings()
+
+    assert settings.default_pack_lb == 40
+    assert settings.terrain_dir == "/srv/terrain"
+
+
+def test_empty_pack_weight_and_terrain_settings_use_the_defaults(monkeypatch):
+    monkeypatch.setenv("DEFAULT_PACK_LB", "")
+    monkeypatch.setenv("TERRAIN_DIR", "")
+
+    settings = load_settings()
+
+    assert settings.default_pack_lb == 45
+    assert settings.terrain_dir == "terrain"
+
+
+def test_a_negative_pack_weight_stops_the_app(monkeypatch):
+    monkeypatch.setenv("DEFAULT_PACK_LB", "-5")
+
+    with pytest.raises(ValueError, match="DEFAULT_PACK_LB"):
+        load_settings()
