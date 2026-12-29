@@ -566,3 +566,49 @@ def test_page_draws_a_busy_year(make_app, client_for):
     assert 23 <= response.text.count('class="week-bar"') <= 25
     # Each day with a ruck links to its page. The longest ruck has one more link.
     assert response.text.count('<a href="/rucks/') == added + 1
+
+
+# ---------- A past year with a goal ----------
+
+
+def test_burn_names_the_day_the_total_reached_the_goal():
+    outings = [
+        Outing(ruck_id=1, day=date(2025, 3, 1), miles=60.0, climb_ft=None),
+        Outing(ruck_id=2, day=date(2025, 11, 20), miles=40.0, climb_ft=None),
+        Outing(ruck_id=3, day=date(2025, 12, 5), miles=10.0, climb_ft=None),
+    ]
+
+    built = build_tally(outings, 2025, date(2027, 1, 10), 100.0)
+
+    assert built.burn.met_on == date(2025, 11, 20)
+
+
+def test_burn_names_no_day_when_the_goal_was_not_reached():
+    outings = [Outing(ruck_id=1, day=date(2025, 3, 1), miles=60.0, climb_ft=None)]
+
+    assert build_tally(outings, 2025, date(2027, 1, 10), 100.0).burn.met_on is None
+    assert build_tally(outings, 2025, date(2027, 1, 10), None).burn.met_on is None
+
+
+def test_a_past_year_with_a_goal_has_a_pace_line(make_app, client_for, add_ruck):
+    app = make_app(today=date(2027, 1, 10), past_goals=((2025, 100.0),))
+    add_ruck(app, date(2025, 3, 1), 60.0)
+    add_ruck(app, date(2025, 11, 20), 40.0)
+
+    text = client_for(app).get("/tally?year=2025").text
+
+    assert "The 2025 tally" in text
+    assert "Miles against the pace" in text
+    assert "The dashed line is an even pace to 100 miles." in text
+    assert "The total reached 100 miles on Nov 20." in text
+    assert 'class="pace-line"' in text
+
+
+def test_the_goal_year_keeps_its_own_goal(make_app, client_for, add_ruck):
+    app = make_app(today=date(2027, 1, 10), past_goals=((2025, 100.0),))
+    add_ruck(app, date(2027, 1, 1), 4.0)
+
+    text = client_for(app).get("/tally").text
+
+    assert "The dashed line is an even pace to 1,500 miles." in text
+    assert "The total reached" not in text

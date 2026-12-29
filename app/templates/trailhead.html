@@ -141,5 +141,9 @@
         <p>The first ruck of {{ goal.year }} signs in here.</p>
     </div>
     {% endif %}
+
+    {% for year in past %}
+    <p class="more"><a href="/tally?year={{ year.year }}">{{ year.year }}: {{ year.miles|miles }} of {{ year.goal|whole }} miles</a></p>
+    {% endfor %}
 </section>
 {% endblock %}

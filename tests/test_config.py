@@ -266,3 +266,48 @@ def test_a_bad_instagram_handle_stops_the_app(monkeypatch):
 
     with pytest.raises(ValueError, match="INSTAGRAM_HANDLE"):
         load_settings()
+
+
+# ---------- The pull of a past year ----------
+
+
+def test_new_settings_have_no_strava_keys_and_no_past_goal():
+    settings = Settings()
+
+    assert settings.strava_ready is False
+    assert settings.past_goals == ()
+    assert settings.goal_for(2027) == 1500.0
+    assert settings.goal_for(2025) is None
+
+
+def test_strava_keys_and_past_goals_come_from_the_environment(monkeypatch):
+    monkeypatch.setenv("STRAVA_CLIENT_ID", " 123 ")
+    monkeypatch.setenv("STRAVA_CLIENT_SECRET", "secret-value")
+    monkeypatch.setenv("STRAVA_REFRESH_TOKEN", "refresh-value")
+    monkeypatch.setenv("PAST_GOALS", "2025=1500, 2024=1000.5")
+
+    settings = load_settings()
+
+    assert settings.strava_ready is True
+    assert settings.strava_client_id == "123"
+    assert settings.past_goals == ((2024, 1000.5), (2025, 1500.0))
+    assert settings.goal_for(2025) == 1500.0
+    assert settings.goal_for(2026) is None
+
+
+def test_strava_secrets_stay_out_of_the_text_of_the_settings(monkeypatch):
+    monkeypatch.setenv("STRAVA_CLIENT_SECRET", "secret-value")
+    monkeypatch.setenv("STRAVA_REFRESH_TOKEN", "refresh-value")
+
+    text = repr(load_settings())
+
+    assert "secret-value" not in text
+    assert "refresh-value" not in text
+
+
+@pytest.mark.parametrize("text", ["2025", "2025=", "year=1500", "2025=0", "2025=-5", "25=1500", "2025=1500;2024=1"])
+def test_a_bad_past_goal_stops_the_app(monkeypatch, text):
+    monkeypatch.setenv("PAST_GOALS", text)
+
+    with pytest.raises(ValueError, match="PAST_GOALS"):
+        load_settings()

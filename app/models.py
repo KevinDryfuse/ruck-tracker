@@ -14,6 +14,8 @@ from app.units import meters_to_feet, meters_to_miles
 
 SOURCE_MANUAL = "manual"
 SOURCE_APPLE_HEALTH = "apple-health"
+# A ruck of a past year, pulled from Strava.
+SOURCE_STRAVA = "strava"
 
 KIND_SHOES = "shoes"
 KIND_PACK = "pack"

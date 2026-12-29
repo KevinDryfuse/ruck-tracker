@@ -36,8 +36,12 @@ def miles_in_year(session: Session, year: int) -> float:
     return meters_to_miles(total_m or 0.0)
 
 
-def recent_rucks(session: Session, limit: int = 5) -> list[Ruck]:
-    return list(session.scalars(select(Ruck).order_by(*NEWEST_FIRST).limit(limit)))
+def recent_rucks(session: Session, limit: int = 5, since: date | None = None) -> list[Ruck]:
+    """Return the newest rucks. `since` leaves out each ruck before that day."""
+    query = select(Ruck).order_by(*NEWEST_FIRST).limit(limit)
+    if since is not None:
+        query = query.where(Ruck.local_date >= since)
+    return list(session.scalars(query))
 
 
 def rucks_in_year(session: Session, year: int) -> list[Ruck]:

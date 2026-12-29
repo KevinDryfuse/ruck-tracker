@@ -133,8 +133,18 @@ def find_climb(workout: Workout, terrain_dir: str) -> tuple[float | None, str | 
     return None, f"No climb: the terrain file {names} is missing"[:200]
 
 
-def store_workout(session: Session, workout: Workout, settings: Settings, now: datetime, tally: Tally) -> bool:
-    """Save one workout. Return True when a ruck or a route is new."""
+def store_workout(
+    session: Session,
+    workout: Workout,
+    settings: Settings,
+    now: datetime,
+    tally: Tally,
+    source: str = SOURCE_APPLE_HEALTH,
+) -> bool:
+    """Save one workout. Return True when a ruck or a route is new.
+
+    `source` says where the workout came from. The pull of a past year gives its own.
+    """
     seen = session.scalar(select(HealthWorkout).where(HealthWorkout.source_id == workout.source_id))
 
     if seen is not None and seen.outcome == OUTCOME_RUCK:
@@ -165,7 +175,7 @@ def store_workout(session: Session, workout: Workout, settings: Settings, now: d
     with session.no_autoflush:
         worn = pair_for_day(session, workout.local_date)
     ruck = Ruck(
-        source=SOURCE_APPLE_HEALTH,
+        source=source,
         source_id=workout.source_id,
         started_at=workout.started_at,
         local_date=workout.local_date,

@@ -66,6 +66,12 @@ class Settings:
     backup_dir: str = "backups"
     # The folder for the photos of the rucks.
     photo_dir: str = "photos"
+    # The keys of a Strava API application. Only the pull of a past year uses them.
+    strava_client_id: str = ""
+    strava_client_secret: str = field(default="", repr=False)
+    strava_refresh_token: str = field(default="", repr=False)
+    # The goal of each past year: the year, then the miles.
+    past_goals: tuple[tuple[int, float], ...] = ()
     # Pretend today is this date. For the demo and for screenshots.
     today_override: date | None = None
     # Show a "demo data" label on each page.
@@ -111,6 +117,17 @@ class Settings:
     def assumed_pack_lb(self) -> float | None:
         """The pack weight to assume for a ruck. None when the setting is 0."""
         return self.default_pack_lb if self.default_pack_lb > 0 else None
+
+    @property
+    def strava_ready(self) -> bool:
+        """True when the pull of a past year has its three keys."""
+        return bool(self.strava_client_id and self.strava_client_secret and self.strava_refresh_token)
+
+    def goal_for(self, year: int) -> float | None:
+        """The goal of a year, in miles. None for a year with no goal."""
+        if year == self.goal_year:
+            return self.goal_miles
+        return dict(self.past_goals).get(year)
 
     @property
     def ingest_ready(self) -> bool:
@@ -171,6 +188,23 @@ def read_tile_url(text: str) -> str:
     return url
 
 
+def read_past_goals(text: str) -> tuple[tuple[int, float], ...]:
+    """Read the goals of past years, like "2025=1500, 2024=1000". Oldest first."""
+    problem = f'PAST_GOALS must look like "2025=1500", not "{text}"'
+    goals: dict[int, float] = {}
+    for item in text.split(","):
+        if not item.strip():
+            continue
+        year, equals, miles = item.partition("=")
+        try:
+            goals[int(year)] = float(miles)
+        except ValueError as error:
+            raise ValueError(problem) from error
+        if not equals or not 1900 <= int(year) <= 2200 or not 0 < goals[int(year)] < 100_000:
+            raise ValueError(problem)
+    return tuple(sorted(goals.items()))
+
+
 def read_emails(text: str) -> frozenset[str]:
     """Read a list of emails with a comma between them."""
     return read_words(text)
@@ -220,6 +254,10 @@ def load_settings() -> Settings:
         tile_dir=env.get("TILE_DIR", "").strip() or defaults.tile_dir,
         backup_dir=env.get("BACKUP_DIR", "").strip() or defaults.backup_dir,
         photo_dir=env.get("PHOTO_DIR", "").strip() or defaults.photo_dir,
+        strava_client_id=env.get("STRAVA_CLIENT_ID", "").strip(),
+        strava_client_secret=env.get("STRAVA_CLIENT_SECRET", "").strip(),
+        strava_refresh_token=env.get("STRAVA_REFRESH_TOKEN", "").strip(),
+        past_goals=read_past_goals(env.get("PAST_GOALS", "")),
         today_override=date.fromisoformat(today_text) if today_text else None,
         demo=env.get("RUCK_DEMO", "").strip() == "1",
     )

@@ -20,6 +20,7 @@ It is live at https://ruck.americanbuttcouncil.org.
 - The desk at `/admin`: add a ruck by hand, change it, delete it, and add photos to it. Add and change gear.
 - The import: the phone posts workouts from Apple Health, and each hike becomes a ruck.
 - The climb of a ruck from the import, worked out from terrain files.
+- A pull of a past year from Strava. A past year can have its own goal.
 - Copies of the database and of the photos: the app makes them after each change to a ruck.
 
 See [the plan](#the-plan) for what comes next.
@@ -32,7 +33,7 @@ The import gives the date, miles, time and route. Strava does not send the climb
 
 The import sets the pack weight to `DEFAULT_PACK_LB`, 45 pounds. Change the weight and add the log entry at the desk.
 
-The first version of this project was a script that pulled hikes from the Strava API. The Strava API rules from June 2026 let an app show that data to the athlete only. A public page needs a different source, so this app reads Apple Health and does not call the Strava API.
+The first version of this project was a script that pulled hikes from the Strava API. The Strava API rules from June 2026 let an app show that data to the athlete only. New rucks come from Apple Health for that reason. One script still calls the Strava API: it pulls the rucks of a past year. See [Pull a past year from Strava](#pull-a-past-year-from-strava). Read the Strava API rules before you run it.
 
 ## Run it
 
@@ -147,6 +148,41 @@ What the import does with a workout:
 - A deleted ruck does not come back.
 
 The answer to each import is JSON: how many workouts came in, and how many are new rucks.
+
+## Pull a past year from Strava
+
+New rucks come from Apple Health. This script is for the years before that.
+
+1. Make an API application at `strava.com/settings/api`. Authorize it with the scope `activity:read_all`. Keep the refresh token.
+2. Put `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` and `STRAVA_REFRESH_TOKEN` in `.env`. Start the app again.
+3. Count the hikes first. This saves nothing:
+
+   ```
+   docker exec ruck-tracker python -m app.strava 2025 --dry-run
+   ```
+
+4. Pull the year:
+
+   ```
+   docker exec ruck-tracker python -m app.strava 2025
+   ```
+
+The pull saves each hike the same way the import does:
+
+- It keeps the start, the miles, the time and the route. It keeps no title, no description and no heart rate.
+- It works out the climb from the terrain files.
+- It sets the pack weight to `DEFAULT_PACK_LB`.
+- The route stays private until the ruck is marked to share.
+
+Good to know:
+
+- Strava allows 100 requests each 15 minutes and 1,000 each day. Each route is one request. The pull waits when it must. A year of 300 hikes takes about an hour.
+- A second pull adds only what is new. A pull that stops keeps what it saved.
+- The pull prints counts only.
+- The time of a ruck is the elapsed time of Strava. `--time moving` uses the moving time.
+- `--compare` checks the pull against the import. It finds each ruck from Apple Health in Strava and counts the numbers that agree. It saves nothing.
+- Strava can give a new refresh token. The pull keeps it in `data/refresh_token.txt`.
+- Set `PAST_GOALS=2025=1500` to give the year its goal. The tally of that year then draws the even pace, and the Trailhead links to it.
 
 ## Work on it
 
@@ -366,6 +402,10 @@ Each setting is an environment variable. Copy `.env.example` to `.env` to change
 | `PHOTO_DIR` | `photos` | The folder for the photos. Docker Compose sets it. |
 | `BACKUP_DIR` | `backups` | The folder for the copies of the database and of the photos. Docker Compose sets it. |
 | `BACKUP_PATH` | `./backups` | Docker Compose only: the folder on the PC that holds the copies. |
+| `STRAVA_CLIENT_ID` | empty | The id of a Strava API application. Only the pull of a past year uses it. |
+| `STRAVA_CLIENT_SECRET` | empty | The secret of that application. |
+| `STRAVA_REFRESH_TOKEN` | empty | The refresh token of that application, with the scope `activity:read_all`. |
+| `PAST_GOALS` | empty | The goal of each past year, as `2025=1500`. Put a comma between two years. |
 | `RUCK_TODAY` | empty | Pretend today is this date, as `2027-06-15`. For the demo. |
 | `RUCK_DEMO` | empty | Set it to `1` to show a "demo data" label on each page. |
 
@@ -391,6 +431,7 @@ app/
   config.py      Settings from the environment.
   goal.py        The maths for the yearly goal. No database, no clock.
   trail.py       Positions for the trail drawing on the Trailhead page.
+  strava.py      Pulls the rucks of a past year from the Strava API.
   tally.py       Numbers and positions for the charts on the tally page.
   rucks.py       Questions the pages ask about rucks.
   gear.py        Questions the pages ask about gear, and the miles on each pair of shoes.
@@ -484,4 +525,5 @@ The pace marker shows where an even pace stands when the day starts. A morning w
 - [x] A link to the Instagram page
 - [x] Sign-in for the edit pages, with Cloudflare Access
 - [x] The tunnel and the public address
+- [x] Pull a past year from Strava
 - [ ] Move the app to the Synology NAS

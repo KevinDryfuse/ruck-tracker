@@ -125,6 +125,9 @@ class Burn:
     stops: list[Stop]
     rows: list[MonthRow]
 
+    # The day the total reached the goal. None when it did not, and for a year with no goal.
+    met_on: date | None = None
+
 
 @dataclass(frozen=True)
 class Week:
@@ -401,6 +404,13 @@ def build_burn(
             )
         )
 
+    met_on = None
+    if target:
+        for number, total in enumerate(totals):
+            if total >= target:
+                met_on = date(year, 1, 1) + timedelta(days=number)
+                break
+
     pace_now = pace_on(last_day)
     end_x = x_at(len(totals), days)
     if pace_now is not None and running < pace_now:
@@ -427,6 +437,7 @@ def build_burn(
         pace_now=pace_now,
         stops=stops,
         rows=rows,
+        met_on=met_on,
     )
 
 

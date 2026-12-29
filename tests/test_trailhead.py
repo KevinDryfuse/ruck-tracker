@@ -83,3 +83,42 @@ def test_api_docs_are_off(make_app, client_for):
 
     assert client.get("/docs").status_code == 404
     assert client.get("/openapi.json").status_code == 404
+
+
+# ---------- A past year ----------
+
+
+def test_recent_pages_leave_out_an_old_year(make_app, client_for, add_ruck):
+    app = make_app(today=date(2026, 12, 29))
+    old = add_ruck(app, date(2025, 12, 30), 5.0)
+    new = add_ruck(app, date(2026, 12, 28), 3.0)
+
+    text = client_for(app).get("/").text
+
+    assert f'href="/rucks/{new}"' in text
+    assert f'href="/rucks/{old}"' not in text
+
+
+def test_recent_pages_are_empty_when_each_ruck_is_old(make_app, client_for, add_ruck):
+    app = make_app(today=date(2026, 12, 29))
+    add_ruck(app, date(2025, 12, 30), 5.0)
+
+    text = client_for(app).get("/").text
+
+    assert "No pages yet." in text
+
+
+def test_a_past_goal_links_to_its_tally(make_app, client_for, add_ruck):
+    app = make_app(today=date(2026, 12, 29), past_goals=((2025, 1500.0),))
+    add_ruck(app, date(2025, 6, 1), 20.0)
+    add_ruck(app, date(2025, 6, 2), 12.5)
+
+    text = client_for(app).get("/").text
+
+    assert '<a href="/tally?year=2025">2025: 32.5 of 1,500 miles</a>' in text
+
+
+def test_a_past_goal_with_no_ruck_is_not_shown(make_app, client_for):
+    app = make_app(today=date(2026, 12, 29), past_goals=((2025, 1500.0),))
+
+    assert "/tally?year=2025" not in client_for(app).get("/").text

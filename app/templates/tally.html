@@ -97,7 +97,7 @@
 
 <section class="chart" aria-labelledby="burn-heading">
     <h2 id="burn-heading">{% if has_goal %}Miles against the pace{% else %}Miles through the year{% endif %}</h2>
-    <p class="chart-sub">The total since January 1.{% if has_goal %} The dashed line is an even pace to {{ goal_miles|whole }} miles.{% endif %}</p>
+    <p class="chart-sub">The total since January 1.{% if has_goal %} The dashed line is an even pace to {{ goal_miles|whole }} miles.{% endif %}{% if burn.met_on %} The total reached {{ goal_miles|whole }} miles on {{ burn.met_on|day_month }}.{% endif %}</p>
 
     <figure class="chart-card">
         <div class="chart-row">
