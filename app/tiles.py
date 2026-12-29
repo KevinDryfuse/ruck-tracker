@@ -59,7 +59,11 @@ COLOUR_KEPT = 0.8
 # Change this to make each picture again, after a change to how a picture looks.
 LOOK = "1"
 
-MAP_NAME = re.compile(r"[0-9a-f]{32}\.webp")
+# A list of rucks shows a small picture. It is this many pixels wide at the most.
+SMALL_PX = 360
+
+# The files of a picture: 32 hex characters, then ".webp" or "-s.webp".
+MAP_NAME = re.compile(r"[0-9a-f]{32}(-s)?\.webp")
 
 # A piece of ground: the latitude of its north edge, the longitude of its west edge,
 # the latitude of its south edge, and the longitude of its east edge.
@@ -182,6 +186,19 @@ def map_name(ground: Ground, url: str, folder: Path) -> str:
     return hashlib.sha256(salt(folder) + text.encode()).hexdigest()[:32] + ".webp"
 
 
+def small_name(name: str) -> str:
+    """The file name of the small picture, from the file name of the picture."""
+    return name.removesuffix(".webp") + "-s.webp"
+
+
+def save_small(picture: Image.Image, path: Path) -> None:
+    small = picture.copy()
+    small.thumbnail((SMALL_PX, 4 * SMALL_PX), Image.Resampling.LANCZOS)
+    data = io.BytesIO()
+    small.save(data, "WEBP", quality=80)
+    write_whole(path, data.getvalue())
+
+
 def map_path(folder: Path, name: str) -> Path | None:
     """The file of a picture, by its name. None when there is no such picture."""
     if not MAP_NAME.fullmatch(name):
@@ -213,4 +230,27 @@ def base_map(ground: Ground, url: str, folder: Path) -> str | None:
     data = io.BytesIO()
     picture.save(data, "WEBP", quality=85)
     write_whole(path, data.getvalue())
+    save_small(picture, path.with_name(small_name(name)))
     return name
+
+
+def small_base_map(ground: Ground, url: str, folder: Path) -> str | None:
+    """The file name of the small picture of a piece of ground. None until the picture is there.
+
+    This asks the tile server for nothing, so a list can ask for the small picture of each line.
+    base_map makes the picture when a person opens the map.
+    """
+    name = map_name(ground, url, folder)
+    large = folder / "maps" / name
+    small = large.with_name(small_name(name))
+    if small.exists():
+        return small.name
+    if not large.exists():
+        return None
+    # The picture is older than the small pictures. Make the small one from it.
+    try:
+        with Image.open(large) as picture:
+            save_small(picture.convert("RGB"), small)
+    except OSError:
+        return None
+    return small.name

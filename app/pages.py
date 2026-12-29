@@ -7,7 +7,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse
 
-from app import gear, rucks, tally
+from app import gear, peek, rucks, tally
 from app.goal import goal_status
 from app.photos import photo_path
 from app.sketch import shared_sketch
@@ -45,6 +45,7 @@ def trailhead(request: Request) -> HTMLResponse:
     with state.open_session() as session:
         miles_done = rucks.miles_in_year(session, settings.goal_year)
         recent = rucks.recent_rucks(session, limit=5)
+        peeks = peek.peeks(session, recent, settings)
 
     status = goal_status(
         year=settings.goal_year,
@@ -55,7 +56,7 @@ def trailhead(request: Request) -> HTMLResponse:
     return render(
         request,
         "trailhead.html",
-        {"here": "trailhead", "goal": status, "trail": build_trail(status), "recent": recent},
+        {"here": "trailhead", "goal": status, "trail": build_trail(status), "recent": recent, "peeks": peeks},
     )
 
 
@@ -69,6 +70,7 @@ def log(request: Request, year: int | None = None) -> HTMLResponse:
             # Open on the newest year that has a ruck. Use the goal year for an empty log.
             year = years[0] if years else state.settings.goal_year
         months = rucks.months_in_year(session, year)
+        peeks = peek.peeks(session, [ruck for month in months for ruck in month.rucks], state.settings)
 
     return render(
         request,
@@ -78,6 +80,7 @@ def log(request: Request, year: int | None = None) -> HTMLResponse:
             "year": year,
             "years": years,
             "months": months,
+            "peeks": peeks,
             "ruck_count": sum(len(month.rucks) for month in months),
             "year_miles": sum(month.miles for month in months),
         },

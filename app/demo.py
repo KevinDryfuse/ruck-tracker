@@ -1,6 +1,9 @@
 """Fill an empty database with made-up rucks, routes and gear. For the demo and for screenshots.
 
 Run it with `python -m app.demo`. It does nothing to a database that has rucks in it.
+
+Some rucks get pictures. Each picture is a drawing that this file makes: a sky, a sun and three ridges.
+It is not a photo, and it shows no real place.
 """
 
 from __future__ import annotations
@@ -8,7 +11,10 @@ from __future__ import annotations
 import math
 import random
 from datetime import UTC, date, datetime, time, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
+
+from PIL import Image, ImageDraw
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
@@ -16,7 +22,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.config import load_settings
 from app.db import make_engine
 from app.health import pack_route
-from app.models import KIND_OTHER, KIND_PACK, KIND_SHOES, SOURCE_MANUAL, Gear, Route, Ruck
+from app.models import KIND_OTHER, KIND_PACK, KIND_SHOES, SOURCE_MANUAL, Gear, Photo, Route, Ruck
+from app.photos import SMALL_EDGE, large_file, small_file, write_jpeg
 from app.places import hide_ends, move
 from app.units import feet_to_meters, miles_to_meters
 
@@ -56,6 +63,23 @@ TRAILHEAD = (38.8845, -84.7527)
 LOOP_POINTS = 240
 # About one made-up route in three has its map on the page of its ruck.
 SHARED_SHARE = 0.35
+
+# About one made-up ruck in three has pictures.
+PICTURE_SHARE = 0.35
+# How many pictures such a ruck gets.
+PICTURE_COUNTS = [1, 1, 2, 3, 6]
+PICTURE_SIZE = (960, 720)
+CAPTIONS = ["First light.", "The hill.", "Fog on the river.", "Halfway.", "Nobody else out.", None, None, None]
+# The skies of the pictures: the colour at the top, the colour at the ridges, and the colour of the sun.
+SKIES = [
+    ((24, 32, 58), (88, 74, 110), (240, 236, 214)),
+    ((96, 128, 168), (244, 196, 150), (255, 232, 180)),
+    ((120, 170, 210), (214, 232, 236), (255, 250, 225)),
+    ((70, 60, 110), (232, 128, 80), (255, 208, 140)),
+    ((150, 156, 160), (206, 208, 204), (232, 232, 226)),
+]
+# The ridges, from the far one to the near one.
+RIDGES = [(61, 95, 70), (36, 64, 47), (42, 37, 29)]
 
 
 def loop_route(miles: float, rng: random.Random) -> tuple:
@@ -114,11 +138,59 @@ def seed_gear(session: Session, year: int, today: date) -> tuple[Gear, Gear | No
     return first, second, swap
 
 
-def seed(session: Session, year: int, today: date, tz: ZoneInfo) -> int:
-    """Add made-up rucks from 1 January up to today, and gear with them. Return how many rucks."""
+def landscape(rng: random.Random) -> Image.Image:
+    """Draw one made-up picture: a sky, a sun and three ridges."""
+    width, height = PICTURE_SIZE
+    top, low, sun = rng.choice(SKIES)
+    # Two pixels, one on top of the other. Stretch them to make the sky go from one colour to the other.
+    sky = Image.new("RGB", (1, 2))
+    sky.putpixel((0, 0), top)
+    sky.putpixel((0, 1), low)
+    picture = sky.resize((width, height), Image.Resampling.BILINEAR)
+
+    draw = ImageDraw.Draw(picture)
+    x, y, radius = rng.randrange(120, width - 120), rng.randrange(90, 330), rng.randrange(30, 64)
+    draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=sun)
+
+    for depth, colour in enumerate(RIDGES):
+        level = height * (0.52 + 0.16 * depth)
+        edge = [(0, height), (0, level + rng.uniform(-50, 50))]
+        x = 0
+        while x < width:
+            x += rng.randrange(70, 190)
+            edge.append((x, level + rng.uniform(-60, 60)))
+        edge.append((width, height))
+        # A far ridge takes more of the colour of the sky.
+        haze = 0.5 - 0.22 * depth
+        fill = tuple(round(part * (1 - haze) + air * haze) for part, air in zip(colour, low, strict=True))
+        draw.polygon(edge, fill=fill)
+    return picture
+
+
+def made_up_photos(rng: random.Random, folder: Path) -> list[Photo]:
+    """Make the pictures of one ruck, and their files."""
+    photos = []
+    for position in range(rng.choice(PICTURE_COUNTS)):
+        name = f"{rng.getrandbits(128):032x}"
+        picture = landscape(rng)
+        width, height = write_jpeg(picture, folder / large_file(name), max(PICTURE_SIZE), 86, None)
+        write_jpeg(picture, folder / small_file(name), SMALL_EDGE, 80, None)
+        photos.append(Photo(name=name, width=width, height=height, caption=rng.choice(CAPTIONS), position=position))
+    return photos
+
+
+def seed(session: Session, year: int, today: date, tz: ZoneInfo, photo_dir: Path | None = None) -> int:
+    """Add made-up rucks from 1 January up to today, and gear with them. Return how many rucks.
+
+    With a photo folder, some rucks get made-up pictures.
+    """
     rng = random.Random(SEED)
     # The routes have their own numbers. The rucks then stay the same as before the demo had routes.
     route_rng = random.Random(SEED + 1)
+    # The pictures have their own numbers too.
+    picture_rng = random.Random(SEED + 2)
+    if photo_dir is not None:
+        photo_dir.mkdir(parents=True, exist_ok=True)
     count = 0
     day = date(year, 1, 1)
     if today < day:
@@ -152,6 +224,8 @@ def seed(session: Session, year: int, today: date, tz: ZoneInfo) -> int:
                 point_count=len(points),
                 shared=route_rng.random() < SHARED_SHARE,
             )
+            if photo_dir is not None and picture_rng.random() < PICTURE_SHARE:
+                ruck.photos = made_up_photos(picture_rng, photo_dir)
             session.add(ruck)
             hide_ends(session, points, route_rng)
             count += 1
@@ -171,7 +245,7 @@ def main() -> None:
         if existing:
             print(f"The database has {existing} rucks. Nothing added.")
             return
-        added = seed(session, settings.goal_year, today, settings.tz)
+        added = seed(session, settings.goal_year, today, settings.tz, Path(settings.photo_dir))
         print(f"Added {added} made-up rucks.")
 
 

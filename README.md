@@ -11,6 +11,7 @@ It is live at https://ruck.americanbuttcouncil.org.
 - The Trailhead page: miles done, miles to go, days left, miles needed each day, and ahead or behind an even pace.
 - A countdown before the goal year starts.
 - The log: each ruck of a year, by month, with the miles for each month.
+- Small pictures on each line of the Trailhead and of the log: the map of the route, then the first photos.
 - A page for each ruck: miles, pack weight, time, pace, climb, the log entry and the photos.
 - The map of a route on the page of its ruck, when the desk shares it. The route lies on a real map from OpenStreetMap.
 - The tally at `/tally`: three charts of the year and four records.
@@ -58,6 +59,8 @@ docker compose -f docker-compose.demo.yml up -d --build
 Open http://localhost:8210. Stop it with `docker compose -f docker-compose.demo.yml down`.
 
 Each made-up ruck has a made-up route. Each route is a loop from a state park in Kentucky. About one route in three has its map on the page of its ruck. The demo gets real map tiles too, so it needs the internet for a map.
+
+About one made-up ruck in three has pictures. Each picture is a drawing that the demo makes: a sky, a sun and three ridges. It is not a photo, and it shows no real place.
 
 ## Put it on the internet
 
@@ -222,6 +225,17 @@ To use a different tile server, set `MAP_TILE_URL` to its https address with `{z
 
 With no tile server, the line lies on the contour lines of the ground. The contour lines come from the terrain files. The map also uses them when the tile server is out of reach. It tries the server again after 5 minutes.
 
+### The small map in a list
+
+A line of the Trailhead or of the log shows a small map of its route, when the desk shared the route. Then come the first photos of the ruck. See [Photos](#photos).
+
+- The small map shows the same ground as the map. Its line has fewer points.
+- A line has room for four pictures. A wide map takes the room of two.
+- A list asks the tile server for nothing. The small map uses a small copy of the picture of the real map.
+- The app makes that picture when a person opens the map. The desk opens it on the form, before it shares the route.
+- Until the picture is there, the small map is the line alone.
+- The small pictures load when their line comes near the screen.
+
 ### Hide the start and the end
 
 Set `HIDE_ROUTE_ENDS=1` to leave the ground near each start and each end off each map.
@@ -358,7 +372,8 @@ app/
   health.py      Reads the JSON that the Health Auto Export app sends.
   terrain.py     The height of the ground, and the climb of a route over it.
   places.py      Hidden places: the circles that no map draws inside.
-  sketch.py      The map of a route: its line and the contour lines of the ground.
+  sketch.py      The map of a route: its line and the contour lines of the ground. Also the small map for a list.
+  peek.py        The small pictures on a line of a list: the map of the route, then the first photos.
   tiles.py       The real map under a route: gets map tiles and joins them into one picture.
   photos.py      Photos: read a picture, remove its hidden details, write the two files.
   backup.py      Copies of the database and of the photos.
@@ -372,7 +387,7 @@ app/
   db.py          Database setup.
   units.py       Metres, miles, feet and durations.
   formatting.py  How numbers, dates and text look on the pages.
-  demo.py        Made-up rucks, routes and gear for the demo.
+  demo.py        Made-up rucks, routes, pictures and gear for the demo.
   templates/     The pages.
   static/        The stylesheet and images.
 migrations/      Database changes, in order.

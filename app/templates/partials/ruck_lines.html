@@ -1,6 +1,8 @@
-{# One line for each ruck, like the lines of a trail register. Needs `lines`: a list of rucks. #}
+{# One line for each ruck, like the lines of a trail register. Needs `lines`: a list of rucks.
+   `peeks` holds the small pictures of a ruck, by its id: the map of the route, then the first photos. #}
 <ol class="lines">
     {% for ruck in lines %}
+    {% set peek = (peeks or {}).get(ruck.id) %}
     <li>
         <a class="line" href="/rucks/{{ ruck.id }}">
             <span class="line-date">{{ ruck.local_date|short_date }}</span>
@@ -10,6 +12,35 @@
                 {% if ruck.log_entry %}<span class="line-excerpt">{{ ruck.log_entry|excerpt }}</span>{% endif %}
             </span>
             <span class="line-miles">{{ ruck.miles|miles(2) }}<span class="unit"> mi</span></span>
+            {% if peek %}
+            <span class="peek">
+                {% if peek.map %}
+                <span class="peek-map">
+                    {# The picture of the real map loads when the line comes near the screen. The line of the route lies on it. #}
+                    {% if peek.map.base %}<img class="peek-base" src="/maps/{{ peek.map.base }}" alt="" loading="lazy" decoding="async">{% endif %}
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {{ peek.map.width }} {{ peek.map.height }}" preserveAspectRatio="none" role="img" aria-label="The map of the route">
+                        {% for line in peek.map.lines %}
+                        <polyline class="peek-edge" points="{{ line }}"/>
+                        {% endfor %}
+                        {% for line in peek.map.lines %}
+                        <polyline class="peek-line" points="{{ line }}"/>
+                        {% endfor %}
+                    </svg>
+                </span>
+                {% endif %}
+                {% for photo in peek.photos %}
+                {% if loop.last and peek.more %}
+                {# The last photo carries the count of the photos that the line leaves out. #}
+                <span class="peek-last">
+                    <img class="peek-photo" src="{{ photo.small_url }}" alt="{{ photo.caption or '' }}" width="88" height="88" loading="lazy" decoding="async">
+                    <span class="peek-more" aria-label="and {{ peek.more }} more {{ 'photo' if peek.more == 1 else 'photos' }}">+{{ peek.more }}</span>
+                </span>
+                {% else %}
+                <img class="peek-photo" src="{{ photo.small_url }}" alt="{{ photo.caption or '' }}" width="88" height="88" loading="lazy" decoding="async">
+                {% endif %}
+                {% endfor %}
+            </span>
+            {% endif %}
         </a>
     </li>
     {% endfor %}

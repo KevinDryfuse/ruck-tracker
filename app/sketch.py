@@ -28,7 +28,7 @@ from app.health import unpack_route
 from app.models import Route, Ruck
 from app.places import EARTH_RADIUS_M, Circle, all_places, circles_of, distance_m, is_hidden
 from app.terrain import Terrain
-from app.tiles import Ground, base_map
+from app.tiles import Ground, base_map, small_base_map
 from app.units import meters_to_feet
 
 # The width of the drawing, in its own units.
@@ -62,6 +62,10 @@ ROUTE_TOLERANCE = 1.5
 CONTOUR_TOLERANCE = 1.0
 # Drop a point of the route this close to the point before it, in drawing units.
 MIN_STEP = 0.5
+# The small map in a list is about one eighth of the size of the map. Its line needs fewer points.
+SMALL_TOLERANCE = 8.0
+# Forget each small map when the app keeps this many.
+MOST_SMALL_MAPS = 2000
 
 # The scale bars: the length in metres, and the label.
 SCALE_BARS = (
@@ -132,6 +136,20 @@ class Sketch:
     # The ground that the map shows. It is for the real map. No page shows it.
     ground: Ground = field(repr=False)
     # The file name of the picture of the real map. None means the map has contour lines alone.
+    base: str | None = None
+
+
+@dataclass(frozen=True)
+class SmallMap:
+    """What a list of rucks needs to draw the small map of a route."""
+
+    width: int
+    height: int
+    # Each visible part of the route, as the "points" of an SVG polyline.
+    lines: tuple[str, ...]
+    # The ground that the map shows. It is for the real map. No page shows it.
+    ground: Ground = field(repr=False)
+    # The file name of the small picture of the real map. None means the line alone.
     base: str | None = None
 
 
@@ -437,9 +455,10 @@ def scale_bar(width_m: float) -> tuple[float, str]:
     return 100 * metres / width_m, label
 
 
-def build_sketch(points: Sequence, circles: Sequence[Circle] | None, terrain_dir: str) -> Sketch | None:
-    """Draw the map of a route. Return None when the map has nothing to show, or must show nothing.
+def outline(points: Sequence, circles: Sequence[Circle] | None) -> tuple[Frame, list[list[Spot]]] | None:
+    """Fit the frame to the route. Return it with each visible part of the route on the drawing.
 
+    Return None when the map has nothing to show, or must show nothing.
     `circles` are the hidden places. None means the map hides nothing and shows the whole route.
     """
     hide = circles is not None
@@ -448,24 +467,34 @@ def build_sketch(points: Sequence, circles: Sequence[Circle] | None, terrain_dir
     parts = visible_parts(points, circles, MIN_PART_M) if hide else visible_parts(points, (), MIN_ROUTE_M)
     if not parts:
         return None
-
     frame = frame_for(parts)
-    lines = tuple(
-        polyline(simplify(thin([frame.spot(lat, lon) for lat, lon in part], MIN_STEP), ROUTE_TOLERANCE))
-        for part in parts
-    )
+    return frame, [thin([frame.spot(lat, lon) for lat, lon in part], MIN_STEP) for part in parts]
+
+
+def ground_of(frame: Frame) -> Ground:
+    """The ground at the edges of the drawing."""
+    return (*frame.position(0, 0), *frame.position(WIDTH, frame.height))
+
+
+def build_sketch(points: Sequence, circles: Sequence[Circle] | None, terrain_dir: str) -> Sketch | None:
+    """Draw the map of a route. Return None when the map has nothing to show, or must show nothing."""
+    drawn = outline(points, circles)
+    if drawn is None:
+        return None
+    frame, parts = drawn
+    lines = tuple(polyline(simplify(part, ROUTE_TOLERANCE)) for part in parts)
     contours, interval_ft = draw_contours(frame, terrain_dir)
     scale_percent, scale_label = scale_bar(frame.width_m)
     return Sketch(
         width=WIDTH,
         height=frame.height,
         lines=lines,
-        ends_hidden=hide,
+        ends_hidden=circles is not None,
         contours=contours,
         interval_ft=interval_ft,
         scale_percent=scale_percent,
         scale_label=scale_label,
-        ground=(*frame.position(0, 0), *frame.position(WIDTH, frame.height)),
+        ground=ground_of(frame),
     )
 
 
@@ -501,3 +530,53 @@ def preview_sketch(session: Session, ruck: Ruck, settings: Settings) -> Sketch |
     if ruck.route is None:
         return None
     return on_a_real_map(sketch_of(ruck.route.points, circles_to_use(session, settings), settings.terrain_dir), settings)
+
+
+# ---------- The small map, for a list of rucks ----------
+
+# The small maps that the app made, by route. A route never changes, so its small map stays right.
+SMALL_MAPS: dict[tuple, SmallMap | None] = {}
+
+
+def build_small_map(points: Sequence, circles: Sequence[Circle] | None) -> SmallMap | None:
+    """Draw the small map of a route. It shows the same ground as the map. Its line has fewer points."""
+    drawn = outline(points, circles)
+    if drawn is None:
+        return None
+    frame, parts = drawn
+    lines = tuple(" ".join(f"{x:.0f},{y:.0f}" for x, y in simplify(part, SMALL_TOLERANCE)) for part in parts)
+    return SmallMap(width=WIDTH, height=frame.height, lines=lines, ground=ground_of(frame))
+
+
+def small_maps(session: Session, ruck_ids: Sequence[int], settings: Settings) -> dict[int, SmallMap]:
+    """The small map of each shared route, by the id of its ruck.
+
+    This asks the tile server for nothing. A small map lies on the real map
+    after a person opened the map of the route. Before that, it is the line alone.
+    """
+    if not ruck_ids:
+        return {}
+    circles = circles_to_use(session, settings)
+    shared = session.execute(
+        select(Route.ruck_id, Route.point_count, Route.created_at).where(
+            Route.ruck_id.in_(ruck_ids), Route.shared.is_(True)
+        )
+    ).all()
+
+    maps: dict[int, SmallMap] = {}
+    for ruck_id, point_count, created_at in shared:
+        # The id alone is not enough. The database can give the id of a deleted ruck to a new ruck.
+        key = (settings.database_url, ruck_id, point_count, created_at, circles)
+        if key not in SMALL_MAPS:
+            if len(SMALL_MAPS) >= MOST_SMALL_MAPS:
+                SMALL_MAPS.clear()
+            # Read the points only for a route with no small map yet. The points are the large part of a route.
+            packed = session.scalar(select(Route.points).where(Route.ruck_id == ruck_id))
+            SMALL_MAPS[key] = build_small_map(unpack_route(packed), circles)
+        small = SMALL_MAPS[key]
+        if small is None:
+            continue
+        if settings.map_tile_url:
+            small = replace(small, base=small_base_map(small.ground, settings.map_tile_url, Path(settings.tile_dir)))
+        maps[ruck_id] = small
+    return maps
