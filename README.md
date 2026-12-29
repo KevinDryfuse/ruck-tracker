@@ -101,7 +101,7 @@ The two containers have `restart: unless-stopped`. Docker starts them again when
 - The phone sends the last two days on each run. A ruck from a short stop arrives on the next run.
 - The demo has no restart rule. Start it by hand.
 
-A restart of Docker Desktop on 2026-12-29 proved the first line: the app and the tunnel came back with no help. A restart of the PC is not yet tested.
+A restart of the PC on 2026-12-29 proved it. Two minutes after Windows started, the app and the tunnel were up and the site answered from outside. Nobody started them by hand.
 
 ## Move it to another machine
 
