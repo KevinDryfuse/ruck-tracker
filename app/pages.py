@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import date
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, HTMLResponse, Response
 
-from app import gear, peek, rucks, tally
+from app import gear, peek, rucks, tally, tiles
 from app.goal import goal_status
 from app.photos import photo_path
 from app.sketch import shared_sketch
@@ -174,12 +176,40 @@ def gear_page(request: Request) -> HTMLResponse:
     return render(request, "gear.html", {"here": "gear", "shelf": shelf, "kinds": gear.KIND_NAMES})
 
 
+async def made_small(folder: Path, file_name: str) -> Path | None:
+    """Make the small picture that a list wants. Return its file.
+
+    None when too many pictures wait, when the picture is not ready in time,
+    or when the tile server is out of reach.
+    """
+    work = tiles.start_small(folder, file_name)
+    if work is None:
+        return None
+    try:
+        # The work goes on when the wait ends. The next visit gets the picture.
+        made = await asyncio.wait_for(asyncio.shield(asyncio.wrap_future(work)), tiles.WAIT_S)
+    except TimeoutError:
+        return None
+    return await run_in_threadpool(map_path, folder, file_name) if made else None
+
+
 @router.get("/maps/{file_name}")
-def map_file(request: Request, file_name: str) -> FileResponse:
-    """The picture of the real map under a route. Its name is long and random, like the name of a photo."""
-    path = map_path(Path(request.app.state.settings.tile_dir), file_name)
+async def map_file(request: Request, file_name: str) -> Response:
+    """The picture of the real map under a route. Its name is long and random, like the name of a photo.
+
+    The page of a ruck makes its picture before it shows the address. A list does not.
+    The app makes the small picture of a line when a browser first asks for it.
+    """
+    folder = Path(request.app.state.settings.tile_dir)
+    path = await run_in_threadpool(map_path, folder, file_name)
     if path is None:
-        raise HTTPException(status_code=404)
+        if not tiles.is_wanted(folder, file_name):
+            raise HTTPException(status_code=404)
+        path = await made_small(folder, file_name)
+        if path is None:
+            # No picture now. Give one clear pixel: the line shows alone, and the browser draws no broken picture.
+            # Keep the pixel out of each cache, so the next visit asks again.
+            return Response(tiles.blank_picture(), media_type="image/webp", headers={"Cache-Control": "no-store"})
     # "private" keeps the picture out of shared caches.
     return FileResponse(
         path,

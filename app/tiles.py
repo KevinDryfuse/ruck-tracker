@@ -5,8 +5,10 @@ It names each tile by a zoom level, a column and a row. This module gets the
 tiles under a piece of ground, joins them, cuts out the piece, and saves it as
 one picture.
 
-The app gets a tile only when a person opens a map that needs it. It keeps
-each tile on the disk, so it asks the server for a tile one time.
+The app gets a tile only when a person sees a map that needs it: on the page
+of a ruck, or on a line of a list that comes near the screen. It gets no tile
+ahead of time. It keeps each tile on the disk, so it asks the server for a
+tile one time.
 
 The server sees which tiles the app asks for. It does not see the route.
 """
@@ -19,10 +21,11 @@ import logging
 import math
 import re
 import secrets
+import threading
 import time
 import urllib.request
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from functools import lru_cache
 from pathlib import Path
 
@@ -254,3 +257,83 @@ def small_base_map(ground: Ground, url: str, folder: Path) -> str | None:
     except OSError:
         return None
     return small.name
+
+
+# ---------- The small picture for a line of a list ----------
+
+# What a list wants a small picture of: the ground and the tile server, by the folder and the file name.
+WANTED: dict[tuple[str, str], tuple[Ground, str]] = {}
+# Forget each ground when the app holds this many.
+MOST_WANTED = 5000
+# Makes one picture at a time. The tile server then sees the load of one browser.
+BUILDER = ThreadPoolExecutor(max_workers=1, thread_name_prefix="small-map")
+# The pictures that wait for the builder, and the picture in work.
+IN_WORK: dict[tuple[str, str], Future] = {}
+# Refuse a picture when this many wait. A person sees a few lines at a time.
+# A program that asks for each picture of a long list gets no more than this.
+MOST_IN_WORK = 30
+# A browser waits this long for a picture. Seconds. The app finishes the picture after that.
+WAIT_S = 30
+_work = threading.Lock()
+
+
+def want_small(ground: Ground, url: str, folder: Path) -> str:
+    """The file name of the small picture of a piece of ground. A list puts it in its page.
+
+    This asks the tile server for nothing. It keeps the ground, so start_small can
+    make the picture when a browser asks for it.
+    """
+    name = small_name(map_name(ground, url, folder))
+    key = (str(folder), name)
+    if key not in WANTED:
+        if len(WANTED) >= MOST_WANTED:
+            WANTED.clear()
+        WANTED[key] = (ground, url)
+    return name
+
+
+def is_wanted(folder: Path, name: str) -> bool:
+    """True when a list put this small picture in its page."""
+    return (str(folder), name) in WANTED
+
+
+def make_small(ground: Ground, url: str, folder: Path) -> bool:
+    """Make the picture of a piece of ground and its small picture. False when the tile server is out of reach."""
+    if base_map(ground, url, folder) is None:
+        return False
+    return small_base_map(ground, url, folder) is not None
+
+
+def start_small(folder: Path, name: str) -> Future | None:
+    """Start the work on a small picture that a list wants. Return the work.
+
+    None when no list wants the picture, or when too many pictures wait.
+    """
+    key = (str(folder), name)
+    wanted = WANTED.get(key)
+    if wanted is None:
+        return None
+    with _work:
+        work = IN_WORK.get(key)
+        if work is not None:
+            return work
+        if len(IN_WORK) >= MOST_IN_WORK:
+            return None
+        work = BUILDER.submit(make_small, wanted[0], wanted[1], folder)
+        IN_WORK[key] = work
+    # Outside the lock: a finished work calls this at once.
+    work.add_done_callback(lambda _: _forget_work(key))
+    return work
+
+
+def _forget_work(key: tuple[str, str]) -> None:
+    with _work:
+        IN_WORK.pop(key, None)
+
+
+@lru_cache(maxsize=1)
+def blank_picture() -> bytes:
+    """A picture of one clear pixel. A line gets it while its small picture is not there."""
+    data = io.BytesIO()
+    Image.new("RGBA", (1, 1), (0, 0, 0, 0)).save(data, "WEBP", lossless=True)
+    return data.getvalue()

@@ -1,6 +1,8 @@
 """The small pictures on a line of a list: the map of the route, then the first photos."""
 
+import io
 import re
+import threading
 from datetime import date
 
 import pytest
@@ -24,9 +26,11 @@ SMALL_PICTURE = re.compile(r'<img class="peek-base" src="(/maps/[0-9a-f]{32}-s\.
 @pytest.fixture(autouse=True)
 def forget():
     tiles.FAILED_AT.clear()
+    tiles.WANTED.clear()
     sketch.SMALL_MAPS.clear()
     yield
     tiles.FAILED_AT.clear()
+    tiles.WANTED.clear()
     sketch.SMALL_MAPS.clear()
 
 
@@ -295,8 +299,117 @@ def test_the_list_asks_the_tile_server_for_nothing(make_app, client_for, monkeyp
     page = client.get("/rucks").text
 
     assert page.count('<span class="peek-map">') == 1
-    assert "peek-base" not in page
+    # The page names the small picture. The browser asks for it when the line comes near the screen.
+    assert SMALL_PICTURE.search(page)
+    assert 'class="peek-base"' in page and 'loading="lazy"' in page
     assert asked == []
+
+
+# ---------- The small picture, when a browser asks for it ----------
+
+
+def is_blank(answer) -> bool:
+    """True when the answer is the one clear pixel, and no cache keeps it."""
+    with Image.open(io.BytesIO(answer.content)) as picture:
+        size = picture.size
+    return answer.status_code == 200 and answer.headers["cache-control"] == "no-store" and size == (1, 1)
+
+
+def shared_in_a_list(make_app, client_for):
+    """A client and the address of the small picture of one shared route. Nobody opened the map."""
+    app = make_app(ingest_token=TOKEN, map_tile_url=TILE_URL)
+    client = client_for(app)
+    send(client, hike())
+    with app.state.open_session() as session:
+        session.query(sketch.Route).update({"shared": True})
+        session.commit()
+    return client, SMALL_PICTURE.search(client.get("/rucks").text).group(1)
+
+
+def test_the_app_makes_the_small_picture_when_a_browser_asks(make_app, client_for, server):
+    client, address = shared_in_a_list(make_app, client_for)
+    assert server.asked == []
+
+    picture = client.get(address)
+
+    assert picture.status_code == 200
+    assert picture.headers["content-type"] == "image/webp"
+    assert "immutable" in picture.headers["cache-control"]
+    assert len(server.asked) > 0
+
+
+def test_the_app_makes_a_small_picture_one_time(make_app, client_for, server):
+    client, address = shared_in_a_list(make_app, client_for)
+    client.get(address)
+    asked = len(server.asked)
+
+    again = client.get(address)
+    assert again.status_code == 200 and not is_blank(again)
+    assert len(server.asked) == asked
+
+
+def test_the_page_of_the_ruck_uses_the_tiles_of_the_list(make_app, client_for, server):
+    client, address = shared_in_a_list(make_app, client_for)
+    client.get(address)
+    asked = len(server.asked)
+
+    assert "/maps/" in client.get("/rucks/1").text
+    assert len(server.asked) == asked
+
+
+def test_no_small_picture_while_the_tile_server_is_out_of_reach(make_app, client_for, monkeypatch):
+    def broken(address: str) -> bytes:
+        raise OSError("no network")
+
+    monkeypatch.setattr(tiles, "fetch_tile", broken)
+    client, address = shared_in_a_list(make_app, client_for)
+
+    assert is_blank(client.get(address))
+
+
+def test_a_picture_gets_no_work_when_too_many_wait(make_app, client_for, server, monkeypatch):
+    monkeypatch.setattr(tiles, "MOST_IN_WORK", 0)
+    client, address = shared_in_a_list(make_app, client_for)
+
+    assert is_blank(client.get(address))
+    assert server.asked == []
+
+
+def test_a_slow_picture_is_there_on_the_next_visit(make_app, client_for, monkeypatch):
+    go = threading.Event()
+
+    def slow(address: str) -> bytes:
+        go.wait(timeout=10)
+        return tile_bytes((9, 9, 9))
+
+    monkeypatch.setattr(tiles, "fetch_tile", slow)
+    monkeypatch.setattr(tiles, "WAIT_S", 0.05)
+    client, address = shared_in_a_list(make_app, client_for)
+
+    assert is_blank(client.get(address))
+    work = list(tiles.IN_WORK.values())
+    go.set()
+    for each in work:
+        assert each.result(timeout=10) is True
+
+    assert not is_blank(client.get(address))
+
+
+def test_no_picture_for_a_name_no_list_wants(make_app, client_for, server):
+    client, address = shared_in_a_list(make_app, client_for)
+    other = "/maps/" + "0" * 32 + "-s.webp"
+
+    assert client.get(other).status_code == 404
+    assert server.asked == []
+
+
+def test_a_private_route_gets_no_small_picture(make_app, client_for, server):
+    app = make_app(ingest_token=TOKEN, map_tile_url=TILE_URL)
+    client = client_for(app)
+    send(client, hike())
+
+    assert "peek-base" not in client.get("/rucks").text
+    assert tiles.WANTED == {}
 
 
 # ---------- The small maps at the start of the app ----------

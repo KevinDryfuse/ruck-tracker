@@ -28,7 +28,7 @@ from app.health import unpack_route
 from app.models import Route, Ruck
 from app.places import EARTH_RADIUS_M, Circle, all_places, circles_of, distance_m, is_hidden
 from app.terrain import Terrain
-from app.tiles import Ground, base_map, small_base_map
+from app.tiles import Ground, base_map, want_small
 from app.units import meters_to_feet
 
 # The width of the drawing, in its own units.
@@ -149,7 +149,7 @@ class SmallMap:
     lines: tuple[str, ...]
     # The ground that the map shows. It is for the real map. No page shows it.
     ground: Ground = field(repr=False)
-    # The file name of the small picture of the real map. None means the line alone.
+    # The file name of the small picture of the real map. None when the app has no tile server.
     base: str | None = None
 
 
@@ -551,8 +551,8 @@ def build_small_map(points: Sequence, circles: Sequence[Circle] | None) -> Small
 def small_maps(session: Session, ruck_ids: Sequence[int], settings: Settings) -> dict[int, SmallMap]:
     """The small map of each shared route, by the id of its ruck.
 
-    This asks the tile server for nothing. A small map lies on the real map
-    after a person opened the map of the route. Before that, it is the line alone.
+    This asks the tile server for nothing. It gives each small map the name of its
+    small picture of the real map. The app makes the picture when a browser asks for it.
     """
     if not ruck_ids:
         return {}
@@ -577,7 +577,7 @@ def small_maps(session: Session, ruck_ids: Sequence[int], settings: Settings) ->
         if small is None:
             continue
         if settings.map_tile_url:
-            small = replace(small, base=small_base_map(small.ground, settings.map_tile_url, Path(settings.tile_dir)))
+            small = replace(small, base=want_small(small.ground, settings.map_tile_url, Path(settings.tile_dir)))
         maps[ruck_id] = small
     return maps
 

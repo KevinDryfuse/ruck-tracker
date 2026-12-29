@@ -260,13 +260,13 @@ The map shows the whole route, from the start to the end. A reader who knows the
 The picture under the route comes from map tiles. A tile is a square picture of the map, 256 pixels wide. The app gets the tiles under a route from a tile server, joins them, and cuts out the piece that the map shows.
 
 - Docker Compose sets `MAP_TILE_URL` to `osm`. That is the tile server of OpenStreetMap.
-- The app gets the tiles when a person first opens the map. The first view takes a second or two.
+- The app gets the tiles when a person first sees the map: on the page of the ruck, or on a line of a list. The first view takes a second or two.
 - The app keeps each tile and each picture in `tiles/`. It asks the server for a tile one time. Git does not track the folder.
 - The address of a picture has a long random name, like the address of a photo.
 - The picture takes a little of the paper colour of the site.
 - The page shows the credit under the map: © OpenStreetMap contributors.
 
-The tile server of OpenStreetMap is free and has rules: https://operations.osmfoundation.org/policies/tiles/. The app follows them. It names itself in each request, it keeps what it gets, and it gets no tile ahead of time. Do not add a step that gets tiles for maps that nobody opened.
+The tile server of OpenStreetMap is free and has rules: https://operations.osmfoundation.org/policies/tiles/. The app follows them. It names itself in each request, it keeps what it gets, and it gets no tile ahead of time. Do not add a step that gets tiles for maps that nobody looks at.
 
 To use a different tile server, set `MAP_TILE_URL` to its https address with `{z}`, `{x}` and `{y}`. Set `MAP_CREDIT` to the credit that the server asks for.
 
@@ -278,10 +278,11 @@ A line of the Trailhead or of the log shows a small map of its route, when the d
 
 - The small map shows the same ground as the map. Its line has fewer points.
 - A line has room for four pictures. A wide map takes the room of two.
-- A list asks the tile server for nothing. The small map uses a small copy of the picture of the real map.
-- The app makes that picture when a person opens the map. The desk opens it on the form, before it shares the route.
-- Until the picture is there, the small map is the line alone.
-- The small pictures load when their line comes near the screen.
+- The small map lies on a small copy of the picture of the real map.
+- The browser asks for that picture when its line comes near the screen. The app makes the picture at the first ask.
+- The app makes one picture at a time. It refuses a picture when 30 wait. A program that asks for each picture of a long list gets few.
+- Until the picture is there, the small map is the line alone. The app gives the browser one clear pixel.
+- A picture that is not ready in 30 seconds shows on the next visit.
 
 ### Hide the start and the end
 
