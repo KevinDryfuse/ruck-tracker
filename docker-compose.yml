@@ -10,6 +10,8 @@ services:
       TERRAIN_DIR: /app/terrain
       BACKUP_DIR: /app/backups
       PHOTO_DIR: /app/photos
+      # The Instagram page in the footer. A value in .env replaces it.
+      INSTAGRAM_HANDLE: ${INSTAGRAM_HANDLE:-amidnighthike}
     # Only this PC can reach the port. The tunnel is the way in from outside.
     ports:
       - "127.0.0.1:8200:8200"

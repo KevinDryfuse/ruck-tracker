@@ -268,7 +268,7 @@ Each setting is an environment variable. Copy `.env.example` to `.env` to change
 | `GOAL_MILES` | `1500` | The miles to reach. |
 | `SITE_TITLE` | `Fifteen Hundred` | The name on the sign at the top of each page. |
 | `SITE_TAGLINE` | `a ruck journal` | The handwritten line next to the sign. |
-| `INSTAGRAM_HANDLE` | empty | The Instagram page of the rucks: the handle, or the address of the page. The footer links to it. Empty means no link. |
+| `INSTAGRAM_HANDLE` | empty | The Instagram page of the rucks: the handle, or the address of the page. The footer links to it. Empty means no link. Docker Compose sets it to `amidnighthike`. |
 | `INSTAGRAM_NAME` | `a midnight hike` | The words of the link. |
 | `EDIT_AUTH` | `access` | How the desk checks the visitor. See [Who can edit](#who-can-edit). |
 | `ACCESS_TEAM_DOMAIN` | empty | The Cloudflare Access team, like `myteam.cloudflareaccess.com`. |
