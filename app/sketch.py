@@ -15,7 +15,7 @@ The map shows the whole route, unless the HIDE_ROUTE_ENDS setting is on. Then:
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
@@ -580,3 +580,16 @@ def small_maps(session: Session, ruck_ids: Sequence[int], settings: Settings) ->
             small = replace(small, base=small_base_map(small.ground, settings.map_tile_url, Path(settings.tile_dir)))
         maps[ruck_id] = small
     return maps
+
+
+def warm_small_maps(open_session: Callable[[], Session], settings: Settings, batch: int = 200) -> int:
+    """Draw the small map of each shared route. Return how many routes are shared.
+
+    The app runs this when it starts. A visitor then does not wait for a list of rucks.
+    """
+    with open_session() as session:
+        # Newest first. The Trailhead and the top of the log are ready first.
+        ids = list(session.scalars(select(Route.ruck_id).where(Route.shared.is_(True)).order_by(Route.ruck_id.desc())))
+        for start in range(0, len(ids), batch):
+            small_maps(session, ids[start : start + batch], settings)
+    return len(ids)

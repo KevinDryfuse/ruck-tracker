@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import hashlib
+import logging
+import threading
 from collections.abc import Callable
+from contextlib import asynccontextmanager
 from datetime import date, datetime
 from pathlib import Path
 
@@ -20,6 +23,9 @@ from app.backup import Backups, database_file
 from app.config import EDIT_AUTH_ACCESS, Settings, load_settings
 from app.db import make_engine
 from app.formatting import FILTERS
+from app.sketch import warm_small_maps
+
+log = logging.getLogger("ruck.main")
 
 APP_DIR = Path(__file__).parent
 
@@ -85,8 +91,24 @@ def create_app(
     }
     templates.env.globals["asset_version"] = asset_version()
 
+    def warm_up() -> None:
+        try:
+            warm_small_maps(app.state.open_session, settings)
+        except Exception:
+            # A list of rucks draws its small maps when it opens. It is only slower the first time.
+            log.exception("The small maps are not ready.")
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        # Draw the small maps off to the side. The start of the app does not wait for them.
+        app.state.warm_up = threading.Thread(target=warm_up, name="warm-small-maps", daemon=True)
+        app.state.warm_up.start()
+        yield
+
     # The API docs pages are off. This site has pages, not a public API.
-    app = FastAPI(title=settings.site_title, docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(
+        title=settings.site_title, docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
+    )
     app.state.settings = settings
     # The sign-in check for the edit pages. None means the edit pages stay locked.
     app.state.access = access

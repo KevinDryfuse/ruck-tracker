@@ -4,12 +4,13 @@ import re
 from datetime import date
 
 import pytest
+from fastapi.testclient import TestClient
 from PIL import Image
 
 from app import sketch, tiles
 from app.models import Photo
 from app.peek import ROOM, peeks, room_for_photos
-from app.sketch import WIDTH, SmallMap, build_sketch, build_small_map, small_maps
+from app.sketch import WIDTH, SmallMap, build_sketch, build_small_map, small_maps, warm_small_maps
 from app.tiles import MAP_NAME, SMALL_PX, base_map, map_path, small_base_map, small_name
 from tests.test_ingest import TOKEN, send
 from tests.test_places import EAST, HOME, walk
@@ -296,3 +297,60 @@ def test_the_list_asks_the_tile_server_for_nothing(make_app, client_for, monkeyp
     assert page.count('<span class="peek-map">') == 1
     assert "peek-base" not in page
     assert asked == []
+
+
+# ---------- The small maps at the start of the app ----------
+
+
+def two_hikes_one_shared(make_app, client_for):
+    """An app with two rucks. Only the first route is shared."""
+    app = make_app(ingest_token=TOKEN)
+    client = client_for(app)
+    send(client, hike())
+    send(client, hike(id="a-second-hike", start="2027-01-02 07:00:00 -0500"))
+    share(client)
+    sketch.SMALL_MAPS.clear()
+    return app
+
+
+def test_warm_draws_the_small_map_of_each_shared_route(make_app, client_for):
+    app = two_hikes_one_shared(make_app, client_for)
+
+    count = warm_small_maps(app.state.open_session, app.state.settings)
+
+    assert count == 1
+    assert [key[1] for key in sketch.SMALL_MAPS] == [1]
+
+
+def test_warm_goes_through_the_routes_in_batches(make_app, client_for):
+    app = two_hikes_one_shared(make_app, client_for)
+    with app.state.open_session() as session:
+        for route in session.query(sketch.Route):
+            route.shared = True
+        session.commit()
+
+    count = warm_small_maps(app.state.open_session, app.state.settings, batch=1)
+
+    assert count == 2
+    assert sorted(key[1] for key in sketch.SMALL_MAPS) == [1, 2]
+
+
+def test_the_app_draws_the_small_maps_when_it_starts(make_app, client_for):
+    app = two_hikes_one_shared(make_app, client_for)
+
+    with TestClient(app):
+        app.state.warm_up.join(timeout=10)
+
+    assert [key[1] for key in sketch.SMALL_MAPS] == [1]
+
+
+def test_a_failed_warm_up_does_not_stop_the_app(make_app, monkeypatch):
+    def fail(*_):
+        raise RuntimeError("no small maps")
+
+    monkeypatch.setattr("app.main.warm_small_maps", fail)
+    app = make_app()
+
+    with TestClient(app) as client:
+        app.state.warm_up.join(timeout=10)
+        assert client.get("/healthz").status_code == 200
