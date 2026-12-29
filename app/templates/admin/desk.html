@@ -46,5 +46,15 @@
     {% else %}
     <p class="desk-empty">The import is on. No workout has come in yet.</p>
     {% endif %}
+
+    <h2 class="desk-part">Copies of the database</h2>
+    {% if copies.failed %}
+    <p class="desk-empty">The last copy failed. The log says why.</p>
+    {% endif %}
+    {% if copies.newest %}
+    <p class="desk-empty">The newest copy is from {{ copies.newest|long_date }}. The app keeps {{ copies.count }} {{ "copy" if copies.count == 1 else "copies" }}.</p>
+    {% else %}
+    <p class="desk-empty">No copy yet. The app makes one when a ruck changes.</p>
+    {% endif %}
 </section>
 {% endblock %}

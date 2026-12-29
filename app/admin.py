@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app import rucks
@@ -29,6 +30,12 @@ def show_form(request: Request, form: RuckForm, *, ruck: Ruck | None, status_cod
     )
 
 
+def copy_database(request: Request) -> None:
+    """Copy the database after a change to a ruck."""
+    state = request.app.state
+    state.backups.after_change(state.local_today())
+
+
 async def read_form(request: Request) -> RuckForm:
     raw = await request.form()
     text = {name: value for name, value in raw.items() if isinstance(value, str)}
@@ -49,6 +56,7 @@ def desk(request: Request) -> HTMLResponse:
             "recent": recent,
             "from_health": from_health,
             "import_ready": state.settings.ingest_ready,
+            "copies": state.backups.status(),
         },
     )
 
@@ -76,6 +84,7 @@ async def create_ruck(request: Request):
         session.commit()
         ruck_id = ruck.id
 
+    await run_in_threadpool(copy_database, request)
     return RedirectResponse(f"/rucks/{ruck_id}", status_code=SEE_OTHER)
 
 
@@ -102,6 +111,7 @@ async def update_ruck(request: Request, ruck_id: int):
         form.data.apply_to(ruck)
         session.commit()
 
+    await run_in_threadpool(copy_database, request)
     return RedirectResponse(f"/rucks/{ruck_id}", status_code=SEE_OTHER)
 
 
@@ -114,4 +124,5 @@ def delete_ruck(request: Request, ruck_id: int) -> RedirectResponse:
         session.delete(ruck)
         session.commit()
 
+    copy_database(request)
     return RedirectResponse("/admin", status_code=SEE_OTHER)

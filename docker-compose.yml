@@ -8,6 +8,7 @@ services:
     environment:
       DATABASE_URL: sqlite:////app/data/ruck.db
       TERRAIN_DIR: /app/terrain
+      BACKUP_DIR: /app/backups
     # Only this PC can reach the port. The tunnel is the way in from outside.
     ports:
       - "127.0.0.1:8200:8200"
@@ -15,6 +16,8 @@ services:
       - ./data:/app/data
       # The terrain files for the climb. The app only reads them.
       - ./terrain:/app/terrain:ro
+      # The copies of the database. Set BACKUP_PATH in .env to keep them on another disk.
+      - ${BACKUP_PATH:-./backups}:/app/backups
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8200/healthz')"]
       interval: 30s

@@ -101,13 +101,18 @@ def make_route(workout: Workout) -> Route:
     return Route(points=pack_route(workout.route), point_count=len(workout.route))
 
 
-def add_missing_route(session: Session, workout: Workout) -> None:
-    """Give a saved ruck its route. The watch can send the route after the workout."""
+def add_missing_route(session: Session, workout: Workout) -> bool:
+    """Give a saved ruck its route. The watch can send the route after the workout.
+
+    Return True when the ruck got a route.
+    """
     if not workout.route:
-        return
+        return False
     ruck = session.scalar(select(Ruck).where(Ruck.source_id == workout.source_id))
-    if ruck is not None and ruck.route is None:
-        ruck.route = make_route(workout)
+    if ruck is None or ruck.route is not None:
+        return False
+    ruck.route = make_route(workout)
+    return True
 
 
 def find_climb(workout: Workout, terrain_dir: str) -> tuple[float | None, str | None]:
@@ -125,16 +130,16 @@ def find_climb(workout: Workout, terrain_dir: str) -> tuple[float | None, str | 
     return None, f"No climb: the terrain file {names} is missing"[:200]
 
 
-def store_workout(session: Session, workout: Workout, settings: Settings, now: datetime, tally: Tally) -> None:
+def store_workout(session: Session, workout: Workout, settings: Settings, now: datetime, tally: Tally) -> bool:
+    """Save one workout. Return True when a ruck or a route is new."""
     seen = session.scalar(select(HealthWorkout).where(HealthWorkout.source_id == workout.source_id))
 
     if seen is not None and seen.outcome == OUTCOME_RUCK:
         # An earlier import made the ruck. Do not change it, and do not bring it back
         # after a delete. The desk owns the ruck from here.
         seen.last_seen_at = now
-        add_missing_route(session, workout)
         tally.known += 1
-        return
+        return add_missing_route(session, workout)
 
     if seen is None:
         seen = HealthWorkout(source_id=workout.source_id)
@@ -150,7 +155,7 @@ def store_workout(session: Session, workout: Workout, settings: Settings, now: d
         seen.outcome = OUTCOME_SKIPPED
         seen.note = reason
         tally.skipped += 1
-        return
+        return False
 
     climb, climb_note = find_climb(workout, settings.terrain_dir)
     ruck = Ruck(
@@ -170,11 +175,16 @@ def store_workout(session: Session, workout: Workout, settings: Settings, now: d
     seen.outcome = OUTCOME_RUCK
     seen.note = climb_note
     tally.added += 1
+    return True
 
 
-def store_workouts(open_session: Callable[[], Session], settings: Settings, raws: list) -> Tally:
-    """Save each new ruck. Sending the same workouts again changes nothing."""
+def store_workouts(open_session: Callable[[], Session], settings: Settings, raws: list) -> tuple[Tally, bool]:
+    """Save each new ruck. Sending the same workouts again changes nothing.
+
+    Return the tally, and True when a ruck or a route is new.
+    """
     tally = Tally(received=len(raws))
+    changed = False
     now = datetime.now(UTC).replace(tzinfo=None)
 
     with STORE_LOCK, open_session() as session:
@@ -186,10 +196,11 @@ def store_workouts(open_session: Callable[[], Session], settings: Settings, raws
                 if len(tally.problems) < MAX_PROBLEMS:
                     tally.problems.append(str(problem))
                 continue
-            store_workout(session, workout, settings, now, tally)
+            if store_workout(session, workout, settings, now, tally):
+                changed = True
         session.commit()
 
-    return tally
+    return tally, changed
 
 
 def answer(status_code: int, content: dict, headers: dict[str, str] | None = None) -> JSONResponse:
@@ -220,5 +231,7 @@ async def apple_health(request: Request) -> JSONResponse:
     except (ValueError, RecursionError):
         return answer(400, {"detail": "The body is not JSON."})
 
-    tally = await run_in_threadpool(store_workouts, state.open_session, settings, workouts)
+    tally, changed = await run_in_threadpool(store_workouts, state.open_session, settings, workouts)
+    if changed:
+        await run_in_threadpool(state.backups.after_change, state.local_today())
     return answer(200, asdict(tally))

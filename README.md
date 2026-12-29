@@ -15,6 +15,7 @@ It is live at https://ruck.americanbuttcouncil.org.
 - The desk at `/admin`: add a ruck by hand, change it, delete it.
 - The import: the phone posts workouts from Apple Health, and each hike becomes a ruck.
 - The climb of a ruck from the import, worked out from terrain files.
+- Copies of the database: the app makes one after each change to a ruck.
 
 See [the plan](#the-plan) for what comes next.
 
@@ -179,6 +180,41 @@ When a route needs a file that is not there, the ruck has no climb. The desk nam
 
 The files are the "skadi" tiles of the Terrain Tiles set on the AWS Open Data registry. United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.
 
+## Copies of the database
+
+The app copies the database after each change to a ruck: a new ruck from the import, and each save or delete at the desk.
+
+- A copy is a whole SQLite file, named for the day: `ruck-2027-01-01.db`.
+- A later copy on the same day replaces the first. A day with no change has no copy.
+- The app keeps the copies of the newest 30 days.
+- The app keeps the first copy of each month for always.
+- The app checks each copy before it replaces the last one.
+- The desk shows the day of the newest copy. It says so when a copy failed.
+
+The copies go in `backups/`. Keep them on a different disk from the database. Set `BACKUP_PATH` in `.env` to a folder on that disk, then start the app again:
+
+```
+docker compose up -d
+```
+
+Copy the database by hand:
+
+```
+docker exec ruck-tracker python -m app.backup
+```
+
+Give the copy a name to keep it for always:
+
+```
+docker exec ruck-tracker python -m app.backup before-0003
+```
+
+Bring a copy back:
+
+1. Stop the app: `docker compose stop web`.
+2. Put the copy in `data/` with the name `ruck.db`.
+3. Start the app: `docker compose up -d`.
+
 ## What stays private
 
 The pages show the date of a ruck and not its start time.
@@ -209,6 +245,8 @@ Each setting is an environment variable. Copy `.env.example` to `.env` to change
 | `RUCK_WORKOUT_TYPES` | `hiking` | A workout is a ruck when its name has one of these words. Put a comma between them. |
 | `DEFAULT_PACK_LB` | `45` | The pack weight of a ruck from the import, in pounds. `0` leaves it empty. |
 | `TERRAIN_DIR` | `terrain` | The folder with the terrain files for the climb. |
+| `BACKUP_DIR` | `backups` | The folder for the copies of the database. Docker Compose sets it. |
+| `BACKUP_PATH` | `./backups` | Docker Compose only: the folder on the PC that holds the copies. |
 | `RUCK_TODAY` | empty | Pretend today is this date, as `2027-06-15`. For the demo. |
 | `RUCK_DEMO` | empty | Set it to `1` to show a "demo data" label on each page. |
 
@@ -225,6 +263,7 @@ app/
   ingest.py      The import: takes workouts from the phone and saves the rucks.
   health.py      Reads the JSON that the Health Auto Export app sends.
   terrain.py     The height of the ground, and the climb of a route over it.
+  backup.py      Copies of the database.
   config.py      Settings from the environment.
   goal.py        The maths for the yearly goal. No database, no clock.
   trail.py       Positions for the trail drawing on the Trailhead page.
@@ -239,6 +278,7 @@ app/
 migrations/      Database changes, in order.
 tools/           Scripts that make the drawings and get the terrain files.
 terrain/         The terrain files for the climb. Not in git.
+backups/         The copies of the database. Not in git.
 secrets/         The tunnel token. Not in git.
 tests/           The tests.
 ```
@@ -253,6 +293,12 @@ uv run alembic revision --autogenerate -m "Describe the change"
 
 Read the new file in `migrations/versions/` before you use it. A test checks that the migrations and the models agree.
 
+Copy the database before the app starts with a new migration:
+
+```
+docker exec ruck-tracker python -m app.backup before-0003
+```
+
 ## How the pace works
 
 An even pace is the goal divided by the days in the year. For 1,500 miles in 2027 that is 4.11 miles a day.
@@ -266,6 +312,7 @@ The pace marker shows where an even pace stands when the day starts. A morning w
 - [x] The log and a page for each ruck
 - [x] Take workouts from Apple Health
 - [x] The climb from terrain files
+- [x] Copies of the database
 - [ ] Photos on a ruck page
 - [ ] Routes: private until a ruck is marked to share
 - [ ] Gear: miles on each pair of shoes, pack weight

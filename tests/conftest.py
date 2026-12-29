@@ -22,7 +22,12 @@ def settings(tmp_path) -> Settings:
     # An empty folder. A test that needs terrain writes its own file there.
     terrain = tmp_path / "terrain"
     terrain.mkdir()
-    return Settings(database_url=f"sqlite:///{database}", edit_auth=EDIT_AUTH_LOCAL, terrain_dir=terrain.as_posix())
+    return Settings(
+        database_url=f"sqlite:///{database}",
+        edit_auth=EDIT_AUTH_LOCAL,
+        terrain_dir=terrain.as_posix(),
+        backup_dir=(tmp_path / "backups").as_posix(),
+    )
 
 
 @pytest.fixture

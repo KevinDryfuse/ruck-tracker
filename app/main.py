@@ -16,6 +16,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import admin, ingest, pages
 from app.access import AccessCheck, build_access_check
+from app.backup import Backups, database_file
 from app.config import EDIT_AUTH_ACCESS, Settings, load_settings
 from app.db import make_engine
 from app.formatting import FILTERS
@@ -83,6 +84,8 @@ def create_app(
     app.state.engine = engine
     app.state.open_session = sessionmaker(engine, expire_on_commit=False)
     app.state.local_today = local_today
+    # Copies the database after each change to a ruck.
+    app.state.backups = Backups(database_file(settings.database_url), Path(settings.backup_dir))
     app.state.templates = templates
 
     app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")

@@ -15,6 +15,10 @@ __pycache__/
 data/*
 !data/.gitkeep
 
+# Copies of the database stay on the host.
+backups/*
+!backups/.gitkeep
+
 # Terrain files stay on the host. tools/get_terrain.py downloads them.
 terrain/*
 !terrain/.gitkeep
