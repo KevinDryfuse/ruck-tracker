@@ -54,6 +54,10 @@
     </div>
     {% endif %}
 
+    {% if sketch %}
+    {% include "partials/route_map.html" %}
+    {% endif %}
+
     {% if photos %}
     <ul class="prints{% if photos|length == 1 %} prints-one{% elif photos|length == 2 %} prints-two{% endif %}">
         {% for photo in photos %}

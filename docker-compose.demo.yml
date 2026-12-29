@@ -17,6 +17,10 @@ services:
       RUCK_DEMO: "1"
       RUCK_TODAY: "2027-06-15"
       EDIT_AUTH: local
+      TERRAIN_DIR: /app/terrain
+    volumes:
+      # The terrain files for the contour lines of the maps. The app only reads them.
+      - ./terrain:/app/terrain:ro
     command:
       - sh
       - -c

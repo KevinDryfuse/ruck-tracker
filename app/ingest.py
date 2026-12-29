@@ -26,6 +26,7 @@ from app.forms import MAX_MILES
 from app.gear import pair_for_day
 from app.health import BadPayload, BadWorkout, Workout, is_ruck_type, pack_route, parse_workout, read_workouts
 from app.models import OUTCOME_RUCK, OUTCOME_SKIPPED, SOURCE_APPLE_HEALTH, HealthWorkout, Route, Ruck
+from app.places import hide_ends
 from app.terrain import climb_over_terrain
 from app.units import miles_to_meters
 
@@ -113,6 +114,7 @@ def add_missing_route(session: Session, workout: Workout) -> bool:
     if ruck is None or ruck.route is not None:
         return False
     ruck.route = make_route(workout)
+    hide_ends(session, workout.route)
     return True
 
 
@@ -179,6 +181,9 @@ def store_workout(session: Session, workout: Workout, settings: Settings, now: d
 
     seen.outcome = OUTCOME_RUCK
     seen.note = climb_note
+    if workout.route:
+        # No map may draw the ground around the start or the end of this route.
+        hide_ends(session, workout.route)
     tally.added += 1
     return True
 

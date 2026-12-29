@@ -141,7 +141,7 @@ class Gear(Base):
 
 
 class Route(Base):
-    """The GPS track of one ruck. It is private. No page shows it."""
+    """The GPS track of one ruck. It is private until the desk shares its map."""
 
     __tablename__ = "routes"
 
@@ -149,9 +149,24 @@ class Route(Base):
     # The points, packed by app.health.pack_route.
     points: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
     point_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    # The page of the ruck shows the map of the route. The desk sets it.
+    shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
 
     ruck: Mapped[Ruck] = relationship(back_populates="route")
+
+
+class HiddenPlace(Base):
+    """A circle that no map draws inside. app.places says why. It is private. No page shows it."""
+
+    __tablename__ = "hidden_places"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # The centre of the circle. It is a random distance from the place that the circle hides.
+    center_lat: Mapped[float] = mapped_column(Float, nullable=False)
+    center_lon: Mapped[float] = mapped_column(Float, nullable=False)
+    radius_m: Mapped[float] = mapped_column(Float, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
 
 
 class Photo(Base):

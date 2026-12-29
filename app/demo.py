@@ -1,10 +1,11 @@
-"""Fill an empty database with made-up rucks and gear. For the demo and for screenshots.
+"""Fill an empty database with made-up rucks, routes and gear. For the demo and for screenshots.
 
 Run it with `python -m app.demo`. It does nothing to a database that has rucks in it.
 """
 
 from __future__ import annotations
 
+import math
 import random
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
@@ -14,7 +15,9 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import load_settings
 from app.db import make_engine
-from app.models import KIND_OTHER, KIND_PACK, KIND_SHOES, SOURCE_MANUAL, Gear, Ruck
+from app.health import pack_route
+from app.models import KIND_OTHER, KIND_PACK, KIND_SHOES, SOURCE_MANUAL, Gear, Route, Ruck
+from app.places import hide_ends, move
 from app.units import feet_to_meters, miles_to_meters
 
 TITLES = [
@@ -46,6 +49,32 @@ ENTRIES = [
 
 # The same number each time, so the demo looks the same each time.
 SEED = 1500
+
+# Each made-up route starts here: near Big Bone Lick State Park in Kentucky. Nobody lives at this spot.
+TRAILHEAD = (38.8845, -84.7527)
+# The points of one made-up route.
+LOOP_POINTS = 240
+# About one made-up route in three has its map on the page of its ruck.
+SHARED_SHARE = 0.35
+
+
+def loop_route(miles: float, rng: random.Random) -> tuple:
+    """Make up a loop of about this many miles. It starts and ends at the trailhead."""
+    radius = miles_to_meters(miles) / (2 * math.pi)
+    # The bearing from the trailhead to the middle of the loop.
+    out = rng.uniform(0, 2 * math.pi)
+    middle = move(*TRAILHEAD, out, radius)
+    # Bends in the loop. Each one is zero at the trailhead, so the loop closes.
+    bends = [(wave, rng.uniform(0.03, 0.11)) for wave in (2, 3, 5)]
+
+    points = []
+    for index in range(LOOP_POINTS + 1):
+        turn = 2 * math.pi * index / LOOP_POINTS
+        stretch = 1 + sum(size * math.sin(wave * turn) for wave, size in bends)
+        lat, lon = move(*middle, out + math.pi + turn, radius * stretch)
+        # No altitude and no time, the same as a route from Strava.
+        points.append((round(lat, 6), round(lon, 6), 0.0, 0))
+    return tuple(points)
 
 
 def seed_gear(session: Session, year: int, today: date) -> tuple[Gear, Gear | None, date]:
@@ -88,6 +117,8 @@ def seed_gear(session: Session, year: int, today: date) -> tuple[Gear, Gear | No
 def seed(session: Session, year: int, today: date, tz: ZoneInfo) -> int:
     """Add made-up rucks from 1 January up to today, and gear with them. Return how many rucks."""
     rng = random.Random(SEED)
+    # The routes have their own numbers. The rucks then stay the same as before the demo had routes.
+    route_rng = random.Random(SEED + 1)
     count = 0
     day = date(year, 1, 1)
     if today < day:
@@ -103,20 +134,26 @@ def seed(session: Session, year: int, today: date, tz: ZoneInfo) -> int:
             start = time(rng.choice([5, 6, 12, 19, 20, 21, 22]), rng.choice([0, 10, 25, 40, 50]))
             local_start = datetime.combine(day, start, tzinfo=tz)
 
-            session.add(
-                Ruck(
-                    started_at=local_start.astimezone(UTC).replace(tzinfo=None),
-                    local_date=day,
-                    distance_m=miles_to_meters(round(miles, 2)),
-                    duration_s=round(miles * minutes_a_mile * 60),
-                    elevation_gain_m=feet_to_meters(rng.randrange(120, 900, 10)),
-                    pack_weight_lb=rng.choice([35.0, 35.0, 40.0, 45.0]),
-                    shoes_id=second.id if second is not None and day >= swap else first.id,
-                    title=rng.choice(TITLES),
-                    log_entry=rng.choice(ENTRIES),
-                    source=SOURCE_MANUAL,
-                )
+            ruck = Ruck(
+                started_at=local_start.astimezone(UTC).replace(tzinfo=None),
+                local_date=day,
+                distance_m=miles_to_meters(round(miles, 2)),
+                duration_s=round(miles * minutes_a_mile * 60),
+                elevation_gain_m=feet_to_meters(rng.randrange(120, 900, 10)),
+                pack_weight_lb=rng.choice([35.0, 35.0, 40.0, 45.0]),
+                shoes_id=second.id if second is not None and day >= swap else first.id,
+                title=rng.choice(TITLES),
+                log_entry=rng.choice(ENTRIES),
+                source=SOURCE_MANUAL,
             )
+            points = loop_route(round(miles, 2), route_rng)
+            ruck.route = Route(
+                points=pack_route(points),
+                point_count=len(points),
+                shared=route_rng.random() < SHARED_SHARE,
+            )
+            session.add(ruck)
+            hide_ends(session, points, route_rng)
             count += 1
         day += timedelta(days=1)
 

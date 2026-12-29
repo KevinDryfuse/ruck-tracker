@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from app import gear, rucks, tally
 from app.goal import goal_status
 from app.photos import photo_path
+from app.sketch import shared_sketch
 from app.trail import build_trail
 
 router = APIRouter()
@@ -128,6 +129,8 @@ def ruck_page(request: Request, ruck_id: int) -> HTMLResponse:
         before, after = rucks.neighbours(session, ruck)
         shown = list(ruck.photos)
         shoes = gear.get_gear(session, ruck.shoes_id) if ruck.shoes_id is not None else None
+        # The map of the route. None unless the desk shared it.
+        sketch = shared_sketch(session, ruck.id, state.settings.terrain_dir)
 
     return render(
         request,
@@ -137,6 +140,7 @@ def ruck_page(request: Request, ruck_id: int) -> HTMLResponse:
             "ruck": ruck,
             "photos": shown,
             "shoes": shoes,
+            "sketch": sketch,
             "page_number": number,
             "before": before,
             "after": after,

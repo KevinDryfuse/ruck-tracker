@@ -94,6 +94,22 @@
         </fieldset>
         {% endif %}
 
+        {% if has_route %}
+        <fieldset class="form-part" id="route">
+            <legend>The route</legend>
+            {% if sketch %}
+            {% include "partials/route_map.html" %}
+            <label class="tick">
+                <input type="checkbox" name="share_route" value="1"{% if share_route %} checked{% endif %}>
+                Show this map on the page of the ruck.
+            </label>
+            <p class="field-hint">The route stays private until you tick this box. The map never draws the ground near a place where a ruck starts or ends.</p>
+            {% else %}
+            <p class="field-hint">This route has no map to show. All of it is near a place where a ruck starts or ends.</p>
+            {% endif %}
+        </fieldset>
+        {% endif %}
+
         <div class="form-actions">
             <button class="btn" type="submit">{{ "Save the changes" if ruck else "Save the ruck" }}</button>
             <a href="{{ '/rucks/' ~ ruck.id if ruck else '/admin' }}">Cancel</a>

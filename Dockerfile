@@ -19,5 +19,5 @@ COPY app ./app
 
 EXPOSE 8200
 
-# Bring the database up to date, then start the server.
-CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8200 --proxy-headers --forwarded-allow-ips='*'"]
+# Bring the database up to date. Hide the start and the end of each saved route. Then start the server.
+CMD ["sh", "-c", "alembic upgrade head && python -m app.places && uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8200 --proxy-headers --forwarded-allow-ips='*'"]

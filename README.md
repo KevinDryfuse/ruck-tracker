@@ -12,6 +12,7 @@ It is live at https://ruck.americanbuttcouncil.org.
 - A countdown before the goal year starts.
 - The log: each ruck of a year, by month, with the miles for each month.
 - A page for each ruck: miles, pack weight, time, pace, climb, the log entry and the photos.
+- The map of a route on the page of its ruck, when the desk shares it. The map has the contour lines of the ground.
 - The tally at `/tally`: three charts of the year and four records.
 - The gear at `/gear`: the miles on each pair of shoes, the pack weight, and the rest of the kit.
 - A link to the Instagram page in the footer of each page. Set `INSTAGRAM_HANDLE` to show it.
@@ -55,6 +56,8 @@ docker compose -f docker-compose.demo.yml up -d --build
 ```
 
 Open http://localhost:8210. Stop it with `docker compose -f docker-compose.demo.yml down`.
+
+Each made-up ruck has a made-up route. Each route is a loop from a state park in Kentucky. About one route in three has its map on the page of its ruck. The contour lines need the terrain file `N38W085`. See [The climb](#the-climb).
 
 ## Put it on the internet
 
@@ -183,6 +186,36 @@ When a route needs a file that is not there, the ruck has no climb. The desk nam
 
 The files are the "skadi" tiles of the Terrain Tiles set on the AWS Open Data registry. United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.
 
+## The map of a route
+
+Each ruck from the import has a route. The route is private. To show it, open the ruck at the desk, tick **Show this map on the page of the ruck**, and save. Clear the box to take the map off the page.
+
+The server draws the map as SVG: the line of the route over the contour lines of the ground. The contour lines come from the terrain files. The page uses no map service and no script.
+
+### Hidden places
+
+A route starts and ends at a place. Each place gets a circle, and no map draws a point inside a circle.
+
+- The radius of a circle is 800 metres. That is about half a mile.
+- The centre of a circle is not the place. It is 160 to 400 metres away, in a random direction.
+- A circle never moves. Each later route from the same place gets the same cut.
+- Each circle cuts each route, also a route that only passes through.
+- The import makes the circles. At start-up, `python -m app.places` makes them for each saved route.
+
+The map shows nothing when it is not safe:
+
+- No map for a route that is not shared.
+- No map when no circle hides the start or the end.
+- No map when less than 150 metres of the route are outside the circles.
+
+The page holds no latitude and no longitude. The drawing has its own numbers, and the frame fits the visible part alone.
+
+### What a shared map still tells
+
+A shared map shows where the route goes. A reader who knows the area knows the roads.
+
+The page shows the miles of the ruck. The miles less the length of the line give the length of the hidden part. With many shared routes from one place, a reader can work out the area around that place. The cover is weaker with each shared route from home. A route that starts at a trailhead does not have this cost.
+
 ## Photos
 
 Add photos on the form of a ruck at the desk. The form takes up to 20 photos at a time. It reads JPEG, HEIC, PNG and WebP pictures.
@@ -248,7 +281,7 @@ Bring a copy back:
 
 The pages show the date of a ruck and not its start time.
 
-The import keeps the GPS route of a ruck in the database. No page shows a route. Deleting a ruck deletes its route.
+The import keeps the GPS route of a ruck in the database. A route is private until the desk shares it. A shared route is a map on the page of its ruck. The map never draws the ground near a place where a ruck starts or ends. See [The map of a route](#the-map-of-a-route). Deleting a ruck deletes its route.
 
 The app sends a route to no service. The climb comes from terrain files on the disk.
 
@@ -297,6 +330,8 @@ app/
   ingest.py      The import: takes workouts from the phone and saves the rucks.
   health.py      Reads the JSON that the Health Auto Export app sends.
   terrain.py     The height of the ground, and the climb of a route over it.
+  places.py      Hidden places: the circles that no map draws inside.
+  sketch.py      The map of a route: its line and the contour lines of the ground.
   photos.py      Photos: read a picture, remove its hidden details, write the two files.
   backup.py      Copies of the database and of the photos.
   config.py      Settings from the environment.
@@ -309,7 +344,7 @@ app/
   db.py          Database setup.
   units.py       Metres, miles, feet and durations.
   formatting.py  How numbers, dates and text look on the pages.
-  demo.py        Made-up rucks and gear for the demo.
+  demo.py        Made-up rucks, routes and gear for the demo.
   templates/     The pages.
   static/        The stylesheet and images.
 migrations/      Database changes, in order.
@@ -389,7 +424,7 @@ The pace marker shows where an even pace stands when the day starts. A morning w
 - [x] The climb from terrain files
 - [x] Copies of the database
 - [x] Photos on a ruck page
-- [ ] Routes: private until a ruck is marked to share
+- [x] Routes: private until a ruck is marked to share
 - [x] Gear: miles on each pair of shoes, pack weight
 - [x] Charts: the tally page
 - [x] A link to the Instagram page

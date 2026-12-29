@@ -1,0 +1,471 @@
+"""The map of a route: the line of the ruck over the contour lines of the ground.
+
+The server draws the map as SVG. The page needs no map service and no script.
+
+What the map never shows:
+- A point inside a hidden place. app.places has the circles.
+- A route whose start or end no circle hides.
+- A latitude or a longitude. The drawing has its own numbers, from 0 to WIDTH.
+- The hidden part in any other way. The frame comes from the visible part alone.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Sequence
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.health import unpack_route
+from app.models import Route, Ruck
+from app.places import EARTH_RADIUS_M, Circle, all_places, circles_of, distance_m, is_hidden
+from app.terrain import Terrain
+from app.units import meters_to_feet
+
+# The width of the drawing, in its own units.
+WIDTH = 1000
+# A part of the route shorter than this is a speck. Leave it off. Metres.
+MIN_PART_M = 150.0
+# The map shows ground this wide at the least. Metres.
+MIN_SPAN_M = 500.0
+# Empty ground around the route, as a share of its size.
+MARGIN = 0.12
+# The height of the drawing as a share of its width, at the least and at the most.
+LEAST_SHAPE = 0.5
+MOST_SHAPE = 1.2
+
+# Squares of the terrain grid across the map.
+GRID_ACROSS = 96
+# A terrain file has one height each 30 metres or so.
+TERRAIN_STEP_M = 30.0
+# The most squares to each side that the map blends into one height.
+MAX_BLEND = 4
+# Feet of height between two contour lines. The map uses the first that gives MAX_LINES lines or fewer.
+INTERVALS_FT = (10, 20, 40, 100, 200, 400, 1000)
+MAX_LINES = 14
+# Each fifth contour line is heavier.
+MAJOR_EACH = 5
+
+# Drop a point that moves a line less than this, in drawing units.
+ROUTE_TOLERANCE = 1.5
+CONTOUR_TOLERANCE = 1.0
+# Drop a point of the route this close to the point before it, in drawing units.
+MIN_STEP = 0.5
+
+# The scale bars: the length in metres, and the label.
+SCALE_BARS = (
+    (76.2, "250 ft"),
+    (152.4, "500 ft"),
+    (304.8, "1,000 ft"),
+    (402.336, "1/4 mile"),
+    (804.672, "1/2 mile"),
+    (1609.344, "1 mile"),
+    (3218.688, "2 miles"),
+    (8046.72, "5 miles"),
+)
+# The scale bar is this share of the width at the most.
+MAX_SCALE_SHARE = 0.3
+
+# A position on the ground: latitude and longitude.
+Position = tuple[float, float]
+# A position on the drawing, in its own units.
+Spot = tuple[float, float]
+# One side of a square of the terrain grid: "h" for a top or a bottom, "v" for a left or a right.
+# Then the column and the row of its first corner.
+Side = tuple[str, int, int]
+
+# For each mix of high and low corners of a square: the sides that a contour line joins.
+# The corners count 8 for top left, 4 for top right, 2 for bottom right, 1 for bottom left.
+JOINS = {
+    1: (("left", "bottom"),),
+    2: (("bottom", "right"),),
+    3: (("left", "right"),),
+    4: (("top", "right"),),
+    6: (("top", "bottom"),),
+    7: (("top", "left"),),
+    8: (("top", "left"),),
+    9: (("top", "bottom"),),
+    11: (("top", "right"),),
+    12: (("left", "right"),),
+    13: (("bottom", "right"),),
+    14: (("left", "bottom"),),
+}
+# Two opposite corners are high. The middle of the square says which pair the lines cut off.
+AROUND_TOP_LEFT = (("top", "left"), ("bottom", "right"))
+AROUND_TOP_RIGHT = (("top", "right"), ("left", "bottom"))
+
+
+@dataclass(frozen=True)
+class Contour:
+    # The "d" of an SVG path. It holds each contour line of one weight.
+    path: str
+    major: bool
+
+
+@dataclass(frozen=True)
+class Sketch:
+    """What the page needs to draw the map."""
+
+    width: int
+    height: int
+    # Each visible part of the route, as the "points" of an SVG polyline.
+    lines: tuple[str, ...]
+    contours: tuple[Contour, ...]
+    # Feet of height between two contour lines. None for a map with no contour lines.
+    interval_ft: int | None
+    # The scale bar: its length as a percent of the width, and its label.
+    scale_percent: float
+    scale_label: str
+
+
+@dataclass(frozen=True)
+class Frame:
+    """The piece of ground that the map shows."""
+
+    # The middle of the map.
+    lat: float
+    lon: float
+    width_m: float
+    height_m: float
+
+    @property
+    def per_metre(self) -> float:
+        """Drawing units for each metre of ground."""
+        return WIDTH / self.width_m
+
+    @property
+    def height(self) -> int:
+        """The height of the drawing, in its own units."""
+        return round(self.height_m * self.per_metre)
+
+    def spot(self, lat: float, lon: float) -> Spot:
+        """Where a position on the ground is on the drawing. North is up."""
+        east = math.radians(lon - self.lon) * EARTH_RADIUS_M * math.cos(math.radians(self.lat))
+        north = math.radians(lat - self.lat) * EARTH_RADIUS_M
+        return ((east + self.width_m / 2) * self.per_metre, (self.height_m / 2 - north) * self.per_metre)
+
+    def position(self, x: float, y: float) -> Position:
+        """Undo spot."""
+        east = x / self.per_metre - self.width_m / 2
+        north = self.height_m / 2 - y / self.per_metre
+        return (
+            self.lat + math.degrees(north / EARTH_RADIUS_M),
+            self.lon + math.degrees(east / (EARTH_RADIUS_M * math.cos(math.radians(self.lat)))),
+        )
+
+
+# ---------- The part of the route that the map shows ----------
+
+
+def length_m(part: Sequence[Position]) -> float:
+    return sum(distance_m(*here, *there) for here, there in zip(part, part[1:], strict=False))
+
+
+def ends_are_hidden(points: Sequence, circles: Sequence[Circle]) -> bool:
+    """True when a circle hides the start of the route and a circle hides its end."""
+    first, last = points[0], points[-1]
+    return is_hidden(circles, first[0], first[1]) and is_hidden(circles, last[0], last[1])
+
+
+def visible_parts(points: Sequence, circles: Sequence[Circle]) -> list[list[Position]]:
+    """Cut the route at each hidden place. Return each part that is long enough to draw."""
+    parts: list[list[Position]] = []
+    part: list[Position] = []
+    for point in points:
+        if is_hidden(circles, point[0], point[1]):
+            if part:
+                parts.append(part)
+                part = []
+        else:
+            part.append((point[0], point[1]))
+    if part:
+        parts.append(part)
+    return [part for part in parts if len(part) >= 2 and length_m(part) >= MIN_PART_M]
+
+
+def frame_for(parts: Sequence[Sequence[Position]]) -> Frame:
+    """Fit the frame around the visible parts. The hidden part has no say in it."""
+    lats = [lat for part in parts for lat, _ in part]
+    lons = [lon for part in parts for _, lon in part]
+    lat = (min(lats) + max(lats)) / 2
+    lon = (min(lons) + max(lons)) / 2
+    north = math.radians(max(lats) - min(lats)) * EARTH_RADIUS_M
+    east = math.radians(max(lons) - min(lons)) * EARTH_RADIUS_M * math.cos(math.radians(lat))
+
+    width_m = max(east * (1 + 2 * MARGIN), MIN_SPAN_M)
+    height_m = max(north * (1 + 2 * MARGIN), MIN_SPAN_M * LEAST_SHAPE)
+    # Keep the drawing between a wide strip and a tall card.
+    width_m = max(width_m, height_m / MOST_SHAPE)
+    height_m = max(height_m, width_m * LEAST_SHAPE)
+    return Frame(lat, lon, width_m, height_m)
+
+
+# ---------- Lines ----------
+
+
+def thin(spots: Sequence[Spot], step: float) -> list[Spot]:
+    """Drop each spot that is closer than `step` to the spot kept before it. Keep both ends."""
+    kept = [spots[0]]
+    for spot in spots[1:-1]:
+        if math.dist(spot, kept[-1]) >= step:
+            kept.append(spot)
+    if len(spots) > 1:
+        kept.append(spots[-1])
+    return kept
+
+
+def simplify(spots: Sequence[Spot], tolerance: float) -> list[Spot]:
+    """Drop each spot that moves the line less than the tolerance. Keep both ends."""
+    if len(spots) < 3:
+        return list(spots)
+
+    keep = [False] * len(spots)
+    keep[0] = keep[-1] = True
+    spans = [(0, len(spots) - 1)]
+    while spans:
+        first, last = spans.pop()
+        ax, ay = spots[first]
+        dx, dy = spots[last][0] - ax, spots[last][1] - ay
+        length_squared = dx * dx + dy * dy
+
+        worst, worst_index = 0.0, 0
+        for index in range(first + 1, last):
+            px, py = spots[index]
+            # How far the spot is from the straight line between the two ends of the span.
+            along = 0.0
+            if length_squared:
+                along = min(1.0, max(0.0, ((px - ax) * dx + (py - ay) * dy) / length_squared))
+            off = math.hypot(px - ax - along * dx, py - ay - along * dy)
+            if off > worst:
+                worst, worst_index = off, index
+
+        if worst > tolerance:
+            keep[worst_index] = True
+            spans.append((first, worst_index))
+            spans.append((worst_index, last))
+    return [spot for spot, kept in zip(spots, keep, strict=True) if kept]
+
+
+def polyline(spots: Sequence[Spot]) -> str:
+    return " ".join(f"{x:.1f},{y:.1f}" for x, y in spots)
+
+
+def path_of(spots: Sequence[Spot]) -> str:
+    head, *rest = (f"{x:.0f} {y:.0f}" for x, y in spots)
+    return f"M{head}" + "".join(f"L{spot}" for spot in rest)
+
+
+# ---------- Contour lines ----------
+
+
+def blend_line(values: Sequence[float], reach: int) -> list[float]:
+    """Give each value the mean of its neighbours, `reach` to each side."""
+    sums = [0.0]
+    for value in values:
+        sums.append(sums[-1] + value)
+    blended = []
+    for index in range(len(values)):
+        first = max(0, index - reach)
+        last = min(len(values) - 1, index + reach)
+        blended.append((sums[last + 1] - sums[first]) / (last - first + 1))
+    return blended
+
+
+def blend(grid: Sequence[Sequence[float]], reach: int) -> list[list[float]]:
+    """Smooth the grid. The terrain files have whole metres, and whole metres make steps."""
+    rows = [blend_line(row, reach) for row in grid]
+    columns = [blend_line(column, reach) for column in zip(*rows, strict=True)]
+    return [list(row) for row in zip(*columns, strict=True)]
+
+
+def ground_grid(frame: Frame, terrain_dir: str) -> list[list[float]] | None:
+    """The height of the ground on a grid over the map, in feet. The north row is first.
+
+    Return None when the terrain files do not cover the map.
+    """
+    across = GRID_ACROSS
+    down = max(2, round(across * frame.height_m / frame.width_m))
+    reach = min(MAX_BLEND, max(1, round(TERRAIN_STEP_M * across / frame.width_m)))
+    # Read some ground past each edge. The blend then has real neighbours at the edge of the map.
+    extra = 2 * reach
+
+    rows = []
+    with Terrain(Path(terrain_dir)) as terrain:
+        for row in range(-extra, down + extra + 1):
+            heights = []
+            for column in range(-extra, across + extra + 1):
+                lat, lon = frame.position(WIDTH * column / across, frame.height * row / down)
+                height = terrain.height(lat, lon)
+                if height is None:
+                    return None
+                heights.append(meters_to_feet(height))
+            rows.append(heights)
+
+    for _ in range(2):
+        rows = blend(rows, reach)
+    return [heights[extra:-extra] for heights in rows[extra:-extra]]
+
+
+def trace(grid: Sequence[Sequence[float]], interval: float) -> dict[int, list[tuple[Side, Side]]]:
+    """Find where each contour line crosses each square of the grid.
+
+    Return the crossings of each line. The key of a line is its height divided by the interval.
+    """
+    found: dict[int, list[tuple[Side, Side]]] = {}
+    for row in range(len(grid) - 1):
+        for column in range(len(grid[row]) - 1):
+            top_left, top_right = grid[row][column], grid[row][column + 1]
+            bottom_left, bottom_right = grid[row + 1][column], grid[row + 1][column + 1]
+            low = min(top_left, top_right, bottom_left, bottom_right)
+            high = max(top_left, top_right, bottom_left, bottom_right)
+            sides = {
+                "top": ("h", column, row),
+                "bottom": ("h", column, row + 1),
+                "left": ("v", column, row),
+                "right": ("v", column + 1, row),
+            }
+
+            # Each line above the lowest corner and not above the highest corner crosses this square.
+            for step in range(math.floor(low / interval) + 1, math.floor(high / interval) + 1):
+                level = step * interval
+                mix = (
+                    8 * (top_left >= level)
+                    + 4 * (top_right >= level)
+                    + 2 * (bottom_right >= level)
+                    + 1 * (bottom_left >= level)
+                )
+                if mix in (5, 10):
+                    middle_is_high = (top_left + top_right + bottom_left + bottom_right) / 4 >= level
+                    joins = AROUND_TOP_LEFT if middle_is_high == (mix == 5) else AROUND_TOP_RIGHT
+                else:
+                    joins = JOINS[mix]
+                found.setdefault(step, []).extend((sides[one], sides[other]) for one, other in joins)
+    return found
+
+
+def chains(joins: Sequence[tuple[Side, Side]]) -> list[list[Side]]:
+    """Put the crossings of one contour line in order. A line that closes ends on its first side."""
+    links: dict[Side, list[Side]] = {}
+    for one, other in joins:
+        links.setdefault(one, []).append(other)
+        links.setdefault(other, []).append(one)
+
+    seen: set[Side] = set()
+
+    def walk(start: Side) -> list[Side]:
+        chain = [start]
+        seen.add(start)
+        while True:
+            onward = next((side for side in links[chain[-1]] if side not in seen), None)
+            if onward is None:
+                return chain
+            chain.append(onward)
+            seen.add(onward)
+
+    # A line that leaves the map has two loose ends. Start at a loose end.
+    found = [walk(side) for side, others in links.items() if len(others) == 1 and side not in seen]
+    # Each line left over is a closed ring.
+    for side in links:
+        if side not in seen:
+            ring = walk(side)
+            found.append([*ring, ring[0]])
+    return found
+
+
+def crossing(grid: Sequence[Sequence[float]], side: Side, level: float) -> tuple[float, float]:
+    """Where a contour line crosses one side, as a column and a row of the grid."""
+    kind, column, row = side
+    first = grid[row][column]
+    second = grid[row][column + 1] if kind == "h" else grid[row + 1][column]
+    share = (level - first) / (second - first)
+    return (column + share, row) if kind == "h" else (column, row + share)
+
+
+def draw_contours(frame: Frame, terrain_dir: str) -> tuple[tuple[Contour, ...], int | None]:
+    """Draw the contour lines of the ground under the map. Return them with the feet between two lines."""
+    grid = ground_grid(frame, terrain_dir)
+    if grid is None:
+        return (), None
+
+    low = min(min(row) for row in grid)
+    high = max(max(row) for row in grid)
+    interval = next(
+        (feet for feet in INTERVALS_FT if math.floor(high / feet) - math.floor(low / feet) <= MAX_LINES),
+        INTERVALS_FT[-1],
+    )
+
+    across, down = len(grid[0]) - 1, len(grid) - 1
+    paths: dict[bool, list[str]] = {False: [], True: []}
+    for step, joins in sorted(trace(grid, interval).items()):
+        for chain in chains(joins):
+            spots = [
+                (WIDTH * column / across, frame.height * row / down)
+                for column, row in (crossing(grid, side, step * interval) for side in chain)
+            ]
+            paths[step % MAJOR_EACH == 0].append(path_of(simplify(spots, CONTOUR_TOLERANCE)))
+
+    contours = tuple(Contour("".join(paths[major]), major) for major in (False, True) if paths[major])
+    return contours, interval if contours else None
+
+
+# ---------- The map ----------
+
+
+def scale_bar(width_m: float) -> tuple[float, str]:
+    """Pick the longest scale bar that fits. Return its length as a percent of the width, and its label."""
+    metres, label = max(
+        (bar for bar in SCALE_BARS if bar[0] <= width_m * MAX_SCALE_SHARE),
+        default=SCALE_BARS[0],
+    )
+    return 100 * metres / width_m, label
+
+
+def build_sketch(points: Sequence, circles: Sequence[Circle], terrain_dir: str) -> Sketch | None:
+    """Draw the map of a route. Return None when the map has nothing to show, or must show nothing."""
+    if len(points) < 2 or not ends_are_hidden(points, circles):
+        return None
+    parts = visible_parts(points, circles)
+    if not parts:
+        return None
+
+    frame = frame_for(parts)
+    lines = tuple(
+        polyline(simplify(thin([frame.spot(lat, lon) for lat, lon in part], MIN_STEP), ROUTE_TOLERANCE))
+        for part in parts
+    )
+    contours, interval_ft = draw_contours(frame, terrain_dir)
+    scale_percent, scale_label = scale_bar(frame.width_m)
+    return Sketch(
+        width=WIDTH,
+        height=frame.height,
+        lines=lines,
+        contours=contours,
+        interval_ft=interval_ft,
+        scale_percent=scale_percent,
+        scale_label=scale_label,
+    )
+
+
+@lru_cache(maxsize=64)
+def sketch_of(packed: bytes, circles: tuple[Circle, ...], terrain_dir: str) -> Sketch | None:
+    """Draw the map of a packed route. Keep the last maps, because a map takes time to draw."""
+    return build_sketch(unpack_route(packed), circles, terrain_dir)
+
+
+def shared_sketch(session: Session, ruck_id: int, terrain_dir: str) -> Sketch | None:
+    """The map for the page of a ruck. None unless the desk shared the route."""
+    packed = session.scalar(select(Route.points).where(Route.ruck_id == ruck_id, Route.shared.is_(True)))
+    if packed is None:
+        return None
+    return sketch_of(packed, circles_of(all_places(session)), terrain_dir)
+
+
+def preview_sketch(session: Session, ruck: Ruck, terrain_dir: str) -> Sketch | None:
+    """The map for the desk. It is the same map the page shows after the desk shares the route."""
+    if ruck.route is None:
+        return None
+    return sketch_of(ruck.route.points, circles_of(all_places(session)), terrain_dir)
