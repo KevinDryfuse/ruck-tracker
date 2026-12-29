@@ -514,7 +514,7 @@ def main(names: list[str]) -> int:
         f"With no route: {report.no_route}. With no climb: {report.no_climb}."
     )
     if report.added:
-        backups = Backups(database, Path(settings.backup_dir), Path(settings.photo_dir))
+        backups = Backups(database, Path(settings.backup_dir), Path(settings.photo_dir), Path(settings.tile_dir))
         backups.after_change(datetime.now(settings.tz).date())
 
     engine = make_engine(settings.database_url)

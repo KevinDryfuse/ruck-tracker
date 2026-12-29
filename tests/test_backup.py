@@ -320,3 +320,60 @@ def test_no_address_on_the_site_serves_a_copy(make_app, client_for):
 
     for address in ("/backups/ruck-2027-03-01.db", "/static/ruck-2027-03-01.db", "/admin/backups/ruck-2027-03-01.db"):
         assert client.get(address).status_code == 404
+
+
+# ---------- The map pictures ----------
+
+PICTURE = "0123456789abcdef0123456789abcdef"
+
+
+def map_folder(tmp_path):
+    """A map folder like the one of the app: the salt, two pictures of one map, and a tile."""
+    folder = tmp_path / "tiles"
+    (folder / "maps").mkdir(parents=True)
+    (folder / "tiles" / "abcd1234" / "15" / "1").mkdir(parents=True)
+    (folder / "salt").write_bytes(b"salt")
+    (folder / "maps" / f"{PICTURE}.webp").write_bytes(b"large")
+    (folder / "maps" / f"{PICTURE}-s.webp").write_bytes(b"small")
+    (folder / "maps" / f"{PICTURE}.webp.1a2b3c4d.part").write_bytes(b"half")
+    (folder / "tiles" / "abcd1234" / "15" / "1" / "2.png").write_bytes(b"tile")
+    return folder
+
+
+def files_in(folder) -> list[str]:
+    return sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file())
+
+
+def test_the_copies_get_each_map_picture_and_the_salt(tmp_path):
+    copies = tmp_path / "copies" / backup.MAP_COPIES
+
+    assert backup.copy_new_maps(map_folder(tmp_path), copies) == 3
+    assert files_in(copies) == [f"maps/{PICTURE}-s.webp", f"maps/{PICTURE}.webp", "salt"]
+    assert (copies / "maps" / f"{PICTURE}.webp").read_bytes() == b"large"
+
+
+def test_a_map_picture_is_copied_one_time(tmp_path):
+    folder = map_folder(tmp_path)
+    copies = tmp_path / "copies" / backup.MAP_COPIES
+    backup.copy_new_maps(folder, copies)
+
+    assert backup.copy_new_maps(folder, copies) == 0
+
+
+def test_a_lost_map_folder_costs_no_copy(tmp_path):
+    folder = map_folder(tmp_path)
+    copies = tmp_path / "copies" / backup.MAP_COPIES
+    backup.copy_new_maps(folder, copies)
+
+    assert backup.copy_new_maps(tmp_path / "gone", copies) == 0
+    assert len(files_in(copies)) == 3
+
+
+def test_a_copy_of_the_database_brings_the_map_pictures(tmp_path):
+    source = tmp_path / "live.db"
+    sqlite3.connect(source).close()
+    backups = Backups(source, tmp_path / "copies", maps=map_folder(tmp_path))
+
+    backups.copy_now(date(2027, 1, 1))
+
+    assert (tmp_path / "copies" / backup.MAP_COPIES / "maps" / f"{PICTURE}.webp").is_file()

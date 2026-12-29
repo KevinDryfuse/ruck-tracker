@@ -1,4 +1,4 @@
-"""Copies of the database and of the photos.
+"""Copies of the database, of the photos and of the map pictures.
 
 The app copies the database after each change to a ruck. A copy is a whole
 SQLite file, named for the day: ruck-2027-01-01.db. A later copy on the same
@@ -13,7 +13,10 @@ one copy of each is enough.
 - The app copies each new photo. A photo that is missing on the site stays in the copies.
 - A photo that the app deleted moves to photos-removed/. It stays there for KEEP_DAILY days.
 
-Copy the database and the photos by hand:
+The map pictures go in maps/ in the same folder. A map picture never changes, so
+one copy of each is enough. The copies leave out the tiles. The app can get a tile again.
+
+Copy the database, the photos and the map pictures by hand:
 
     python -m app.backup
 
@@ -41,6 +44,7 @@ from sqlalchemy.engine import make_url
 
 from app.config import load_settings
 from app.photos import FILE_NAME, large_file, small_file
+from app.tiles import MAP_NAME
 
 log = logging.getLogger("ruck.backup")
 
@@ -54,6 +58,8 @@ GIVEN_NAME = re.compile(r"[a-z0-9][a-z0-9-]*")
 PHOTO_COPIES = "photos"
 # The folder for the copies of the photos that the app deleted.
 REMOVED_PHOTOS = "photos-removed"
+# The folder for the copies of the map pictures. It has the same layout as the map folder of the app.
+MAP_COPIES = "maps"
 SECONDS_IN_DAY = 86400
 
 
@@ -152,6 +158,29 @@ def copy_new_photos(source: Path, copies: Path) -> int:
     return copied
 
 
+def copy_new_maps(source: Path, copies: Path) -> int:
+    """Copy each map picture that the copies do not have. Return how many files.
+
+    Copy the salt too. The name of each picture comes from it.
+    This deletes nothing. It leaves out the tiles: the app can get a tile again.
+    """
+    pictures = source / "maps"
+    if not pictures.is_dir():
+        return 0
+    have = {path.name for path in (copies / "maps").iterdir()} if (copies / "maps").is_dir() else set()
+    copied = 0
+    for path in pictures.iterdir():
+        if path.name not in have and MAP_NAME.fullmatch(path.name):
+            copy_file(path, copies / "maps" / path.name)
+            copied += 1
+
+    salt = source / "salt"
+    if salt.is_file() and not (copies / "salt").exists():
+        copy_file(salt, copies / "salt")
+        copied += 1
+    return copied
+
+
 def set_aside_photos(names: Iterable[str], copies: Path, removed: Path) -> None:
     """Move the copies of each deleted photo to the folder for removed photos."""
     for name in names:
@@ -195,17 +224,20 @@ class BackupStatus:
 
 
 class Backups:
-    """Makes the copies for one database and one photo folder. One copy at a time."""
+    """Makes the copies for one database, one photo folder and one map folder. One copy at a time."""
 
-    def __init__(self, source: Path | None, folder: Path, photos: Path | None = None) -> None:
+    def __init__(
+        self, source: Path | None, folder: Path, photos: Path | None = None, maps: Path | None = None
+    ) -> None:
         self.source = source
         self.folder = folder
         self.photos = photos
+        self.maps = maps
         self.failed = False
         self._lock = threading.Lock()
 
     def copy_now(self, day: date, name: str | None = None, removed_photos: Iterable[str] = ()) -> Path | None:
-        """Copy the database and the photos. Return the copy, or None when there is no database file yet."""
+        """Copy the database, the photos and the map pictures. Return the copy, or None when there is no database file yet."""
         if self.source is None or not self.source.is_file():
             return None
 
@@ -214,6 +246,7 @@ class Backups:
             copy_database(self.source, target)
             prune(self.folder)
             self.copy_photos(removed_photos)
+            self.copy_maps()
         return target
 
     def copy_photos(self, removed_photos: Iterable[str] = ()) -> None:
@@ -225,6 +258,11 @@ class Backups:
         set_aside_photos(removed_photos, copies, removed)
         copy_new_photos(self.photos, copies)
         drop_old_removed_photos(removed, time.time())
+
+    def copy_maps(self) -> None:
+        """Bring the copies of the map pictures up to date."""
+        if self.maps is not None:
+            copy_new_maps(self.maps, self.folder / MAP_COPIES)
 
     def after_change(self, day: date, removed_photos: Iterable[str] = ()) -> None:
         """Copy the database and the photos after a ruck changed. A failed copy must not fail the change."""
@@ -251,7 +289,9 @@ def main(names: list[str]) -> int:
         return 1
 
     settings = load_settings()
-    backups = Backups(database_file(settings.database_url), Path(settings.backup_dir), Path(settings.photo_dir))
+    backups = Backups(
+        database_file(settings.database_url), Path(settings.backup_dir), Path(settings.photo_dir), Path(settings.tile_dir)
+    )
     copy = backups.copy_now(datetime.now(settings.tz).date(), name)
     print("There is no database file yet." if copy is None else f"Copied the database to {copy}.")
     return 0

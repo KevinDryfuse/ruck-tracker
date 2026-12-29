@@ -117,7 +117,7 @@ def create_app(
     app.state.local_today = local_today
     # Copies the database and the photos after each change to a ruck.
     app.state.backups = Backups(
-        database_file(settings.database_url), Path(settings.backup_dir), Path(settings.photo_dir)
+        database_file(settings.database_url), Path(settings.backup_dir), Path(settings.photo_dir), Path(settings.tile_dir)
     )
     app.state.templates = templates
 

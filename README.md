@@ -336,13 +336,18 @@ The app copies the photos at the same time, to `photos/` in the same folder.
 - A photo that is missing from the site stays in the copies. An empty photo folder costs no copy.
 - A photo that the desk removed moves to `photos-removed/`. It stays there for 30 days.
 
+The app copies the map pictures at the same time, to `maps/` in the same folder.
+
+- The app copies each new map picture once. A map picture never changes.
+- The copies leave out the tiles. The app gets a tile again when a new map needs it.
+
 The copies go in `backups/`. Keep them on a different disk from the database. Set `BACKUP_PATH` in `.env` to a folder on that disk, then start the app again:
 
 ```
 docker compose up -d
 ```
 
-Copy the database and the photos by hand:
+Copy the database, the photos and the map pictures by hand:
 
 ```
 docker exec ruck-tracker python -m app.backup
@@ -359,7 +364,8 @@ Bring a copy back:
 1. Stop the app: `docker compose stop web`.
 2. Put the copy in `data/` with the name `ruck.db`.
 3. Put the files from `photos/` of the copies in `photos/` of the project.
-4. Start the app: `docker compose up -d`.
+4. Put what is in `maps/` of the copies in `tiles/` of the project.
+5. Start the app: `docker compose up -d`.
 
 ## What stays private
 
